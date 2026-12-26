@@ -248,3 +248,19 @@ describe('dedupKeyFor', () => {
     expect(dedupKeyFor('openclaw', payload)).not.toBe(dedupKeyFor('devin', payload));
   });
 });
+
+describe('sha256 portable', () => {
+  it('vector NIST conocido de "abc"', async () => {
+    const { sha256Hex } = await import('./sha256.js');
+    expect(sha256Hex('abc')).toBe(
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+  });
+  it('fingerprints del engine siguen idénticos a node:crypto', async () => {
+    const { sha256Hex } = await import('./sha256.js');
+    // vector calculado con node:crypto sha256 sobre canonical de este payload exacto
+    expect(sha256Hex('{"a":1,"b":"x"}')).toBe(
+      'ecf9e98ec0641e23113ff3ce8bdc78d0ddd249886517fd4a7f68cc83d4e65667',
+    );
+  });
+});
