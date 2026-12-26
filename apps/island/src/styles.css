@@ -359,3 +359,113 @@ body.demo {
     radial-gradient(900px 500px at 92% -10%, #2c1c3e 0%, transparent 55%),
     linear-gradient(180deg, #0e1116, #0b0d12);
 }
+
+/* ---------- ronda 22: pill compacto cuando no hay nada ---------- */
+#island.compact {
+  width: 240px;
+  padding: 8px 16px;
+  transition: width 0.5s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+#island.compact #brand {
+  padding-bottom: 2px;
+}
+#island.compact #empty {
+  padding: 2px 0;
+  font-size: 11px;
+}
+
+/* ---------- ronda 24: estados de carga y error ---------- */
+#conn-status {
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--ink-faint);
+  padding: 4px 0 2px;
+  letter-spacing: 0.04em;
+  display: none;
+}
+#conn-status.visible {
+  display: block;
+}
+#conn-status.error {
+  color: var(--red);
+}
+@keyframes shimmer {
+  0% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.4;
+  }
+}
+#conn-status.loading {
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/* ---------- ronda 25: animación de resolución ---------- */
+.item.resolving {
+  animation: resolve-out 0.45s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+}
+@keyframes resolve-out {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  40% {
+    opacity: 0.9;
+    transform: scale(0.98);
+    border-color: rgba(67, 214, 143, 0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+    max-height: 0;
+    padding: 0 12px;
+    margin-bottom: 0;
+  }
+}
+.item.denying {
+  animation: deny-out 0.45s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+}
+@keyframes deny-out {
+  0% {
+    opacity: 1;
+  }
+  40% {
+    border-color: rgba(224, 108, 76, 0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(14px);
+    max-height: 0;
+    padding: 0 12px;
+    margin-bottom: 0;
+  }
+}
+
+/* ---------- ronda 23: teclado — foco visible y navegable ---------- */
+.item:focus-within {
+  border-color: rgba(25, 139, 248, 0.45);
+  box-shadow: 0 0 0 1px rgba(25, 139, 248, 0.25);
+}
+button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* ---------- ronda 26: densidad — scroll acotado ---------- */
+#tray {
+  max-height: 420px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+#tray::-webkit-scrollbar {
+  width: 4px;
+}
+#tray::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+}

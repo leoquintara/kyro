@@ -1,0 +1,9 @@
+{
+  "default": {
+    "identifier": "default",
+    "description": "capacidades base de la isla",
+    "local": true,
+    "windows": ["main"],
+    "permissions": ["core:default"]
+  }
+}

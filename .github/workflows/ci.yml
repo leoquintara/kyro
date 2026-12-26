@@ -32,3 +32,17 @@ jobs:
 
       - name: Format check
         run: yarn format:check
+
+  cargo-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/island/src-tauri
+      - name: install tauri linux deps
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: cargo check
+        working-directory: apps/island/src-tauri
+        run: cargo check

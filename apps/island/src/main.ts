@@ -44,6 +44,8 @@ function render(items: ActionableItem[]): void {
     i.mode === 'approval' ? i.state === 'pending' : i.state === 'active',
   );
   empty.style.display = visible.length === 0 ? 'block' : 'none';
+  const island = document.getElementById('island');
+  if (island) island.classList.toggle('compact', visible.length === 0);
 
   for (const item of visible) {
     if (item.mode === 'notice') {
@@ -81,10 +83,16 @@ function render(items: ActionableItem[]): void {
 
     const actions = el('div', 'actions');
     const approveBtn = el('button', 'approve', 'Aprobar') as HTMLButtonElement;
-    approveBtn.onclick = () => void decide.approve(item.id);
+    approveBtn.accessKey = 'a';
+    approveBtn.onclick = () => {
+      card.classList.add('resolving');
+      void decide.approve(item.id);
+    };
     const denyBtn = el('button', 'deny', 'Denegar') as HTMLButtonElement;
+    denyBtn.accessKey = 'd';
     denyBtn.onclick = () => {
       const note = window.prompt('¿Por qué no? (llega al agente — opcional)') ?? '';
+      card.classList.add('denying');
       void decide.deny(item.id, note || undefined);
     };
     actions.appendChild(approveBtn);
@@ -121,10 +129,10 @@ async function boot(): Promise<void> {
     onItems: render,
     onDisconnect: () => {
       setConn('off');
-      const empty = document.getElementById('empty');
-      if (empty) {
-        empty.textContent = 'daemon desconectado — reintentando…';
-        empty.style.display = 'block';
+      const status = document.getElementById('conn-status');
+      if (status) {
+        status.textContent = 'daemon desconectado — reintentando…';
+        status.className = 'visible error';
       }
     },
   });
