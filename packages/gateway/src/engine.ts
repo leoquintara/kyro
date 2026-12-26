@@ -1,0 +1,409 @@
+// Engine de intercepción — spec gateway/002 §4.
+// Orquesta: clasificar → retener/pasar → surfacing → resolución → ejecución.
+// Puro TS sin I/O propio: upstreams, canales, política, reloj e ids inyectados.
+
+import {
+  dedupKeyFor,
+  fingerprintPayload,
+  type ActionableItem,
+  type ApprovalItem,
+  type DecisionMessage,
+  type NoticeItem,
+  type Resolution,
+  type SurfaceEvent,
+  type ToolCallPayload,
+} from '@kyro/protocol';
+import { classify } from './classifier.js';
+import { ItemStore } from './store.js';
+import type {
+  AuditEntry,
+  AuditSink,
+  DecisionSink,
+  GatewayConfig,
+  InterceptResult,
+  ResolveOutcome,
+  ToolAnnotations,
+} from './types.js';
+import { DEFAULT_TTL_MS, SEVERITY } from './types.js';
+
+export class GatewayEngine {
+  private readonly store = new ItemStore();
+  private readonly now: () => number;
+  private readonly idGen: () => string;
+  private readonly audit: AuditSink;
+  private readonly ttlMs: Record<'irreversible' | 'external', number>;
+
+  constructor(private readonly config: GatewayConfig) {
+    this.now = config.now ?? (() => Date.now());
+    this.idGen = config.idGen ?? (() => crypto.randomUUID());
+    this.ttlMs = { ...DEFAULT_TTL_MS, ...config.ttlMs };
+    this.audit = config.audit ?? { record: () => {} };
+  }
+
+  // ---- arranque: conectar canales al sink y snapshot inicial ----
+
+  readonly sink: DecisionSink = (decision, attestation) => {
+    void this.resolve(decision, attestation);
+  };
+
+  async start(): Promise<void> {
+    for (const channel of this.config.channels) {
+      await channel.start(this.sink);
+      await channel.publish(this.snapshot());
+    }
+  }
+
+  async stop(): Promise<void> {
+    for (const channel of this.config.channels) await channel.stop();
+  }
+
+  private snapshot(): SurfaceEvent {
+    return { v: 1, type: 'snapshot', items: this.store.all() };
+  }
+
+  private async broadcast(item: ActionableItem): Promise<void> {
+    const event: SurfaceEvent = { v: 1, type: 'upsert', item };
+    for (const channel of this.config.channels) {
+      try {
+        await channel.publish(event);
+      } catch {
+        // un canal caído no detiene al resto — la bandeja es del bus (spec 003 §3)
+      }
+    }
+  }
+
+  private record(entry: Omit<AuditEntry, 'at'>): void {
+    this.audit.record({ at: this.now(), ...entry });
+  }
+
+  // ---- flujo principal: interceptación de una tool call ----
+
+  async intercept(
+    agent: string,
+    namespacedTool: string,
+    args: Record<string, unknown>,
+    annotations?: ToolAnnotations,
+  ): Promise<InterceptResult> {
+    const sep = namespacedTool.indexOf('__');
+    if (sep <= 0) return { status: 'unknown_tool', tool: namespacedTool };
+    const server = namespacedTool.slice(0, sep);
+    const tool = namespacedTool.slice(sep + 2);
+    const upstream = this.config.upstreams.get(server);
+    if (!upstream) return { status: 'unknown_tool', tool: namespacedTool };
+
+    const { classification, policyError } = await classify(
+      this.config.manifest,
+      this.config.policy,
+      { agent, server, tool, arguments: args },
+      annotations,
+    );
+    this.record({
+      event: policyError ? 'policy_error' : 'intercepted',
+      agent,
+      server,
+      tool,
+      decidedBy: classification.decidedBy,
+    });
+
+    if (SEVERITY[classification.class] <= SEVERITY.reversible) {
+      // pass-through — reads y reversibles no se retienen jamás
+      try {
+        const result = await upstream.callTool(tool, args);
+        this.record({ event: 'passed', agent, server, tool });
+        if (classification.class === 'reversible') {
+          await this.emitPostExecutionNotice(agent, server, tool);
+        }
+        return { status: 'executed', result };
+      } catch (err) {
+        return { status: 'upstream_error', message: errMessage(err) };
+      }
+    }
+
+    // hold — irreversible/external: materializar ApprovalItem o reforzar dedup
+    const payload: ToolCallPayload = { server, tool, arguments: args };
+    const dedupKey = dedupKeyFor(agent, payload);
+    const existing = this.store.findPendingByDedupKey(dedupKey);
+    if (existing) {
+      this.record({ event: 'reinforced', itemId: existing.id, agent, server, tool });
+      const reinforced: InterceptResult = { status: 'pending_approval', itemId: existing.id };
+      if (existing.expiresAt !== undefined) reinforced.expiresAt = existing.expiresAt;
+      return reinforced;
+    }
+
+    const fingerprint = fingerprintPayload(payload);
+    const ttl = this.ttlMs[classification.class as 'irreversible' | 'external'];
+    const expiresAt = this.now() + ttl;
+    const item: ApprovalItem = {
+      v: 1,
+      id: this.idGen(),
+      mode: 'approval',
+      kind: `${server}.${tool}`,
+      title: `${server}.${tool}`,
+      fields: fieldsFromPayload(args),
+      origin: { agent, server, tool },
+      createdAt: this.now(),
+      expiresAt,
+      dedupKey,
+      payload,
+      fingerprint,
+      state: 'pending',
+    };
+    if (classification.reason !== undefined) item.holdReason = classification.reason;
+    this.store.add(item);
+    this.record({ event: 'held', itemId: item.id, agent, server, tool });
+    await this.broadcast(item);
+    return { status: 'pending_approval', itemId: item.id, expiresAt };
+  }
+
+  /// Transparencia de lo autónomo: las acciones reversibles pasan pero dejan
+  /// notice — el humano siempre puede enterarse de lo que se hizo en su nombre.
+  private async emitPostExecutionNotice(
+    agent: string,
+    server: string,
+    tool: string,
+  ): Promise<void> {
+    const notice: NoticeItem = {
+      v: 1,
+      id: this.idGen(),
+      mode: 'notice',
+      kind: `${server}.${tool}`,
+      title: `ejecutado: ${server}.${tool}`,
+      origin: { agent, server, tool },
+      createdAt: this.now(),
+      state: 'active',
+    };
+    this.store.add(notice);
+    await this.broadcast(notice);
+  }
+
+  // ---- resolución humana ----
+
+  async resolve(
+    decision: DecisionMessage,
+    attestation: { channel: string; approver?: string },
+  ): Promise<ResolveOutcome> {
+    const item = this.store.get(decision.id);
+    if (!item) return { status: 'unknown_item', id: decision.id };
+
+    if (item.mode === 'notice') {
+      if (decision.type !== 'ack' && decision.type !== 'dismiss') {
+        return { status: 'invalid', reason: 'notice solo admite ack/dismiss' };
+      }
+      const to = decision.type === 'ack' ? 'acknowledged' : 'dismissed';
+      const updated = this.store.transitionNotice(item.id, to, (n) => ({ ...n, state: to }));
+      if (!updated) return { status: 'already_resolved', itemId: item.id, state: item.state };
+      this.record({ event: to, itemId: item.id, channel: attestation.channel });
+      await this.broadcast(updated);
+      return { status: to, itemId: item.id };
+    }
+
+    // approval item
+    if (item.state !== 'pending') {
+      return { status: 'already_resolved', itemId: item.id, state: item.state };
+    }
+
+    // la expiración se verifica al decidir, no solo al mostrar (anti expiry-bypass)
+    if (item.expiresAt !== undefined && this.now() > item.expiresAt) {
+      const expired = this.store.transitionApproval(item.id, 'expired', (it) => ({
+        ...it,
+        state: 'expired',
+        resolution: timeoutResolution(this.now()),
+      }));
+      if (expired) {
+        this.record({ event: 'expired', itemId: item.id });
+        await this.broadcast(expired);
+      }
+      return { status: 'expired', itemId: item.id };
+    }
+
+    if (decision.type === 'deny') {
+      const resolution = humanResolution(decision, attestation, this.now());
+      const denied = this.store.transitionApproval(item.id, 'denied', (it) => ({
+        ...it,
+        state: 'denied',
+        resolution,
+      }));
+      if (!denied) return { status: 'already_resolved', itemId: item.id, state: item.state };
+      this.record({
+        event: 'denied',
+        itemId: item.id,
+        channel: attestation.channel,
+        approver: attestation.approver,
+      });
+      await this.broadcast(denied);
+      return { status: 'denied', itemId: item.id };
+    }
+
+    if (decision.type !== 'approve') {
+      return { status: 'invalid', reason: 'approval solo admite approve/deny' };
+    }
+
+    // anti-TOCTOU: el echo debe coincidir con lo retenido — si no, la aprobación
+    // es inválida pero el item sigue pending: el humano puede revisar de nuevo
+    if (decision.fingerprint !== item.fingerprint) {
+      this.record({
+        event: 'fingerprint_mismatch',
+        itemId: item.id,
+        channel: attestation.channel,
+        approver: attestation.approver,
+      });
+      return { status: 'fingerprint_mismatch', itemId: item.id };
+    }
+
+    // transición atómica a executing — exactly-once: solo UN approve puede pasar
+    const executing = this.store.transitionApproval(item.id, 'approved', (it) => ({
+      ...it,
+      state: 'approved',
+      resolution: humanResolution(decision, attestation, this.now()),
+    }));
+    if (!executing) return { status: 'already_resolved', itemId: item.id, state: item.state };
+    await this.broadcast(executing);
+
+    const upstream = this.config.upstreams.get(item.payload.server);
+    if (!upstream) {
+      const failed = this.failItem(item.id, 'upstream desaparecido');
+      if (failed) await this.broadcast(failed);
+      return { status: 'failed', itemId: item.id, message: 'upstream desaparecido' };
+    }
+
+    const started = this.store.transitionApproval(item.id, 'executing', (it) => ({
+      ...it,
+      state: 'executing',
+    }));
+    if (started) await this.broadcast(started);
+
+    try {
+      // ejecuta el payload RETENIDO exacto — jamás re-lectura de lo pedido
+      await upstream.callTool(item.payload.tool, item.payload.arguments);
+      const done = this.store.transitionApproval(item.id, 'executed', (it) => ({
+        ...it,
+        state: 'executed',
+      }));
+      if (done) {
+        this.record({
+          event: 'executed',
+          itemId: item.id,
+          channel: attestation.channel,
+          approver: attestation.approver,
+        });
+        await this.broadcast(done);
+      }
+      return { status: 'executed', itemId: item.id };
+    } catch (err) {
+      const failed = this.failItem(item.id, errMessage(err));
+      if (failed) await this.broadcast(failed);
+      return { status: 'failed', itemId: item.id, message: errMessage(err) };
+    }
+  }
+
+  private failItem(id: string, _message: string): ApprovalItem | null {
+    const failed = this.store.transitionApproval(id, 'failed', (it) => ({
+      ...it,
+      state: 'failed',
+    }));
+    if (failed) this.record({ event: 'failed', itemId: id });
+    return failed;
+  }
+
+  // ---- sweep de expiración — el caller lo programa (interval/tick manual) ----
+
+  async expireSweep(): Promise<number> {
+    const expirables = this.store.expirableApprovals(this.now());
+    for (const item of expirables) {
+      const expired = this.store.transitionApproval(item.id, 'expired', (it) => ({
+        ...it,
+        state: 'expired',
+        resolution: timeoutResolution(this.now()),
+      }));
+      if (expired) {
+        this.record({ event: 'expired', itemId: item.id });
+        await this.broadcast(expired);
+      }
+    }
+    return expirables.length;
+  }
+
+  // ---- meta-tools del servidor kyro (spec 002 §2) ----
+  // El agente solo ve lo que él mismo originó.
+
+  checkStatus(agent: string, itemId: string): Record<string, unknown> {
+    const item = this.store.get(itemId);
+    if (!item || item.origin.agent !== agent) return { error: 'unknown_item' };
+    const out: Record<string, unknown> = { state: item.state, kind: item.kind };
+    if (item.mode === 'approval' && item.resolution?.note !== undefined) {
+      out.note = item.resolution.note; // el feedback de denegación vuelve al agente
+    }
+    return out;
+  }
+
+  listPending(agent: string): Array<{ itemId: string; kind: string; expiresAt?: number }> {
+    return this.store
+      .all()
+      .filter(
+        (i): i is ApprovalItem =>
+          i.mode === 'approval' && i.state === 'pending' && i.origin.agent === agent,
+      )
+      .map((i) => {
+        const out: { itemId: string; kind: string; expiresAt?: number } = {
+          itemId: i.id,
+          kind: i.kind,
+        };
+        if (i.expiresAt !== undefined) out.expiresAt = i.expiresAt;
+        return out;
+      });
+  }
+
+  async cancel(agent: string, itemId: string): Promise<boolean> {
+    const item = this.store.get(itemId);
+    if (!item || item.mode !== 'approval' || item.origin.agent !== agent) return false;
+    const cancelled = this.store.transitionApproval(itemId, 'cancelled', (it) => ({
+      ...it,
+      state: 'cancelled',
+    }));
+    if (!cancelled) return false;
+    this.record({ event: 'cancelled', itemId, agent });
+    await this.broadcast(cancelled);
+    return true;
+  }
+}
+
+// ---- helpers ----
+
+/// Presentación payload-derived (invariante 5): los fields visibles se extraen
+/// verbatim de los argumentos — escalares directos, objetos como JSON truncado.
+/// El agente no escribe ni una palabra de lo que el humano ve.
+function fieldsFromPayload(args: Record<string, unknown>): Array<{ label: string; value: string }> {
+  const fields: Array<{ label: string; value: string }> = [];
+  for (const [key, value] of Object.entries(args)) {
+    if (value === undefined) continue;
+    let text: string;
+    if (typeof value === 'string') text = value;
+    else if (typeof value === 'number' || typeof value === 'boolean') text = String(value);
+    else {
+      const json = JSON.stringify(value);
+      text = json.length > 120 ? json.slice(0, 117) + '…' : json;
+    }
+    if (text.length > 200) text = text.slice(0, 197) + '…';
+    fields.push({ label: key, value: text });
+  }
+  return fields;
+}
+
+function humanResolution(
+  decision: Extract<DecisionMessage, { type: 'approve' | 'deny' }>,
+  attestation: { channel: string; approver?: string },
+  now: number,
+): Resolution {
+  const r: Resolution = { decidedBy: 'human', channel: attestation.channel, decidedAt: now };
+  if (attestation.approver !== undefined) r.approver = attestation.approver;
+  if (decision.type === 'deny' && decision.note !== undefined) r.note = decision.note;
+  return r;
+}
+
+function timeoutResolution(now: number): Resolution {
+  return { decidedBy: 'timeout', decidedAt: now };
+}
+
+function errMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
