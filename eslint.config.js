@@ -11,6 +11,8 @@ export default tseslint.config(
       'apps/desktop/src-tauri/**',
       '**/.pnp.*',
       '**/.yarn/**',
+      '**/test/fixtures/**',
+      '**/src-tauri/**',
     ],
   },
   js.configs.recommended,

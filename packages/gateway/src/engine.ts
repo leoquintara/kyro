@@ -38,6 +38,7 @@ export class GatewayEngine {
     this.idGen = config.idGen ?? (() => crypto.randomUUID());
     this.ttlMs = { ...DEFAULT_TTL_MS, ...config.ttlMs };
     this.audit = config.audit ?? { record: () => {} };
+    for (const item of config.initialItems ?? []) this.store.add(item);
   }
 
   // ---- arranque: conectar canales al sink y snapshot inicial ----

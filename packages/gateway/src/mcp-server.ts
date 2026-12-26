@@ -17,8 +17,9 @@ export interface KyroServerOptions {
   /// concreto de conexión para que los tests puedan inyectar fixtures.
   upstreamTools: (server: string) => string[];
   annotationsFor: (server: string, tool: string) => ToolAnnotations | undefined;
-  /// identidad del agente al otro lado de ESTA conexión downstream
-  agentId: string;
+  /// identidad del agente al otro lado de ESTA conexión downstream —
+  /// string o lookup lazy (el daemon la resuelve tras el initialize MCP)
+  agentId: string | (() => string);
   /// ids de upstreams cuyas tools se agregan namespaced al downstream
   serverIds: string[];
 }
@@ -70,6 +71,9 @@ export function createKyroServer(opts: KyroServerOptions): Server {
     return { tools };
   });
 
+  const agentId = (): string =>
+    typeof opts.agentId === 'function' ? opts.agentId() : opts.agentId;
+
   server.setRequestHandler(CallToolRequestSchema, async (req, _extra) => {
     const { name } = req.params;
     const args = (req.params.arguments ?? {}) as Record<string, unknown>;
@@ -77,14 +81,14 @@ export function createKyroServer(opts: KyroServerOptions): Server {
     // meta-servidor kyro
     if (name === 'kyro_check_status') {
       const itemId = typeof args.itemId === 'string' ? args.itemId : '';
-      return jsonResult(opts.engine.checkStatus(opts.agentId, itemId));
+      return jsonResult(opts.engine.checkStatus(agentId(), itemId));
     }
     if (name === 'kyro_list_pending') {
-      return jsonResult({ pending: opts.engine.listPending(opts.agentId) });
+      return jsonResult({ pending: opts.engine.listPending(agentId()) });
     }
     if (name === 'kyro_cancel') {
       const itemId = typeof args.itemId === 'string' ? args.itemId : '';
-      return jsonResult({ cancelled: await opts.engine.cancel(opts.agentId, itemId) });
+      return jsonResult({ cancelled: await opts.engine.cancel(agentId(), itemId) });
     }
 
     // validación de catálogo: una tool que no existe en el upstream se
@@ -95,7 +99,7 @@ export function createKyroServer(opts: KyroServerOptions): Server {
     if (!known) return errorResult(`unknown_tool: ${name}`);
 
     const annotations = lookupAnnotations(opts, name);
-    const outcome = await opts.engine.intercept(opts.agentId, name, args, annotations);
+    const outcome = await opts.engine.intercept(agentId(), name, args, annotations);
 
     switch (outcome.status) {
       case 'executed':

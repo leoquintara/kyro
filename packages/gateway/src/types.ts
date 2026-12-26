@@ -148,6 +148,8 @@ export interface GatewayConfig {
   policy?: PolicyEngine;
   /// TTL de pendientes por clase — protección anti contexto rancio.
   ttlMs?: Partial<Record<'irreversible' | 'external', number>>;
+  /// Items pre-cargados (hidratación desde persistencia al boot del daemon).
+  initialItems?: import('@kyro/protocol').ActionableItem[];
   /// Reloj inyectable — los tests controlan el tiempo.
   now?: () => number;
   idGen?: () => string;
