@@ -1,0 +1,57 @@
+# Kyro — guía para agentes de código
+
+Membrana MCP-nativa entre agentes de IA y el mundo: intercepta acciones
+irreversibles y las retiene hasta aprobación humana. Everything is a plugin —
+el núcleo no privilegiado es mínimo: envelope, gateway, máquina de estados,
+superficie.
+
+## Dónde están las cosas
+
+- `packages/protocol/` — `@kyro/protocol`: envelope de actionable items,
+  canonicalización JSON, fingerprint sha256, validadores estrictos.
+  Tipos TS puros consumidos como source (`main: ./src/index.ts`), sin build.
+- `specs/` — los contratos de diseño. **El código implementa specs, no al
+  revés**: si el código diverge de la spec, o se corrige el código o se
+  versiona una spec nueva — nunca divergencia silenciosa.
+  - `specs/protocol/001-actionable-item-envelope.md`
+  - `specs/gateway/002-gateway-interception-flow.md`
+
+## Verificación
+
+```
+yarn typecheck   # debe pasar siempre — strict + exactOptionalPropertyTypes
+yarn test        # vitest
+yarn lint
+yarn format      # prettier antes de commit
+```
+
+## Reglas del proyecto
+
+- **Español en comentarios, specs y docs** — código e identificadores en inglés.
+- Todo mensaje de protocolo lleva `v: 1` — con versión desconocida o shape
+  inexacto se rechaza entero: los validadores devuelven null, nunca lanzan,
+  nunca parsean a medias.
+- El núcleo **nunca hardcodea kinds ni integraciones**: ni enum de servicios,
+  ni un archivo por upstream. Todo servidor MCP es upstream genérico; todo
+  kind de item es string abierto con render genérico (title/body/fields).
+- **Fail-closed para irreversible/external, fail-open para reads** — la
+  membrana que falla abierta en lo irreversible no es membrana.
+- Nada irreversible cruza sin aprobación humana con fingerprint verificado.
+  Ejecución exactly-once: un item aprobado ejecuta una sola vez; re-propuesta
+  es item nuevo, nunca resurrección.
+- El núcleo del gateway **no razona** — no hay LLM embebido en la ruta de
+  intercepción. Clasifica por reglas y consulta políticas como plugins.
+- `dedupKey` y `fingerprint` son conceptos distintos y no intercambiables:
+  dedup agrupa reintentos del agente, fingerprint protege integridad
+  anti-TOCTOU.
+- Nunca commitear secretos. Los payloads pueden contener contenido sensible:
+  no loggearlos en texto plano fuera del boundary.
+- Campos desconocidos en mensajes v1 se ignoran (extensión forward); el shape
+  de los conocidos es exacto.
+
+## Convenciones heredadas del ecosistema
+
+- Yarn 4 workspaces (apps/_, packages/_), TS strict con
+  `exactOptionalPropertyTypes` y `noUncheckedIndexedAccess`.
+- Packages sin build step: consumir TS source directo.
+- vitest para tests, junto al código (`src/*.test.ts`).
