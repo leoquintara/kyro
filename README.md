@@ -52,6 +52,9 @@ packages/protocol   @kyro/protocol — envelope de actionable items, canonicaliz
 specs/              contratos y diseño — el código implementa specs, no al revés
 docs/               documentación de producto
 apps/               (futuro) shell desktop Tauri — la isla
+.agents/            infraestructura de desarrollo: directives de construcción,
+                    agentes de proyecto (kyro-sentinel, e2e-runner), skills de
+                    dominio (threat-model, protocol-evolution, mcp-gateway, testing)
 ```
 
 ## Estado

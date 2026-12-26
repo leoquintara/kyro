@@ -5,6 +5,18 @@ irreversibles y las retiene hasta aprobación humana. Everything is a plugin —
 el núcleo no privilegiado es mínimo: envelope, gateway, máquina de estados,
 superficie.
 
+## Infraestructura de desarrollo
+
+- `.agents/directives/construccion.md` — **léelo antes que nada**: orden de
+  trabajo, invariantes de membrana no negociables, seguridad y estilo.
+- `.agents/agents/` — `kyro-sentinel` (revisión de seguridad obligatoria en
+  cambios de intercepción/ejecución/fingerprint/proyección/estados) y
+  `e2e-runner` (verificación end-to-end con evidencia fresca).
+- `.agents/skills/` — skills de proyecto: `kyro-protocol-evolution`
+  (versionado del contrato), `kyro-threat-model` (modelo de amenazas —
+  diseño incompleto sin él), `kyro-mcp-gateway` (patrones del gateway),
+  `kyro-testing-contracts` (golden vectors, propiedades, tests de amenaza).
+
 ## Dónde están las cosas
 
 - `packages/protocol/` — `@kyro/protocol`: envelope de actionable items,
