@@ -47,8 +47,9 @@ clasificación (los censores de Nous son un plugin consultable), las superficies
 ## Estructura
 
 ```
-packages/protocol   @kyro/protocol — envelope de actionable items, canonicalización,
-                    fingerprint, validadores estrictos (specs/protocol/001)
+packages/protocol   envelope de actionable items, canonicalización, fingerprint (spec 001)
+packages/gateway    engine de intercepción, clasificador 3 capas, transporte MCP (spec 002)
+packages/channel-cli canal CLI de referencia (spec 003)
 specs/              contratos y diseño — el código implementa specs, no al revés
 docs/               documentación de producto
 apps/               (futuro) shell desktop Tauri — la isla
@@ -59,10 +60,20 @@ apps/               (futuro) shell desktop Tauri — la isla
 
 ## Estado
 
-Scaffold inicial: contrato del envelope implementado con tests verdes
-(`packages/protocol`), specs 001 (envelope) y 002 (flujo del gateway) escritas.
-Siguiente: implementación del gateway MCP y primera superficie de aprobación
-por Signal (canal ya bidireccional en el ecosistema).
+**El corazón ya late**: gateway MCP implementado y probado end-to-end —
+intercepción real sobre el SDK oficial, clasificación en tres capas,
+retención con fingerprint, ejecución exactly-once tras aprobación, y canal
+CLI de referencia funcionando. 69 tests verdes incluyendo las pruebas de
+amenaza del threat model (TOCTOU, carrera entre canales, expiry bypass).
+
+```
+packages/protocol     envelope de actionable items + fingerprinting (spec 001)
+packages/gateway      engine de intercepción + transporte MCP real (spec 002)
+packages/channel-cli  canal de referencia — spec 003 en ejecución
+```
+
+Siguiente: canal Signal (el canal externo con proyección redacted), daemon
+de producción con upstreams reales (Gmail, Calendar), y la isla desktop.
 
 ## Desarrollo
 
