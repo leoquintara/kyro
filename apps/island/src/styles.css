@@ -932,7 +932,7 @@ button:active { transform: scale(0.94) !important; }
   cursor: pointer;
   transition: color 0.2s ease, background 0.2s ease, transform 0.15s ease;
 }
-.access svg { width: 14px; height: 14px; }
+.access svg { width: 16px; height: 16px; }
 .access:hover { color: var(--ink); background: var(--glass-soft); }
 .access:active { transform: scale(0.9); }
 .access.active {
