@@ -557,7 +557,7 @@ evalMini = function (): void {
         }, 260);
       }
     }
-    setTimeout(blink, 2200 + Math.random() * 4300);
+    setTimeout(blink, (2200 + Math.random() * 4300) * (avatarCfg.blinkRate || 1));
   }
   setTimeout(blink, 1500 + Math.random() * 2000);
 })();
@@ -611,6 +611,10 @@ interface AvatarConfig {
   eyeSize: number;
   eyeGap: number;
   roundness: number;
+  pupilShape: number;
+  blinkRate: number;
+  glow: number;
+  avatarSize: number;
 }
 const AVATAR_DEFAULTS: AvatarConfig = {
   bodyHi: '#232c3e',
@@ -619,6 +623,10 @@ const AVATAR_DEFAULTS: AvatarConfig = {
   eyeSize: 2.5,
   eyeGap: 8.8,
   roundness: 7.4,
+  pupilShape: 1,
+  blinkRate: 1,
+  glow: 0.6,
+  avatarSize: 72,
 };
 
 function applyAvatarConfig(cfg: AvatarConfig): void {
@@ -628,12 +636,29 @@ function applyAvatarConfig(cfg: AvatarConfig): void {
   const pl = document.querySelector('#eye-l .pupil');
   const pr = document.querySelector('#eye-r .pupil');
   for (const pup of [pl, pr]) {
-    pup?.setAttribute('r', String(cfg.eyeSize));
+    pup?.setAttribute('rx', String(cfg.eyeSize));
+    // forma de ojos: ry escala contra rx — 1 redondo, <1 entrecerrados, >1 asombrados
+    pup?.setAttribute('ry', String(cfg.eyeSize * cfg.pupilShape));
     pup?.setAttribute('fill', cfg.eyeColor);
   }
   // separacion simetrica desde el centro del viewbox (x=16)
   pl?.setAttribute('cx', String(16 - cfg.eyeGap / 2));
   pr?.setAttribute('cx', String(16 + cfg.eyeGap / 2));
+  // resplandor: el aura del guardian toma el color de sus ojos — la luz
+  // que emite un personaje es la luz con que mira
+  const avatar = document.getElementById('avatar');
+  if (avatar) {
+    const g = cfg.glow;
+    const alphaHex = Math.round(g * 110).toString(16).padStart(2, '0');
+    avatar.style.filter = g > 0.01
+      ? 'drop-shadow(0 0 ' + (6 + g * 10).toFixed(1) + 'px ' + cfg.eyeColor + alphaHex + ')'
+      : 'none';
+    // tamano del guardian en la isla — el personaje respira a tu escala
+    if (!document.body.classList.contains('config-window')) {
+      avatar.style.width = cfg.avatarSize + 'px';
+      avatar.style.height = cfg.avatarSize + 'px';
+    }
+  }
 }
 
 function loadAvatarConfig(): AvatarConfig {
@@ -677,7 +702,7 @@ document.querySelectorAll('#cfg-eyes .swatch').forEach((el) => {
   });
 });
 
-function wireSlider(id: string, key: 'eyeSize' | 'eyeGap' | 'roundness'): void {
+function wireSlider(id: string, key: 'eyeSize' | 'eyeGap' | 'roundness' | 'pupilShape' | 'blinkRate' | 'glow' | 'avatarSize'): void {
   const input = document.getElementById(id) as HTMLInputElement | null;
   if (!input) return;
   input.value = String(avatarCfg[key]);
@@ -710,5 +735,38 @@ if (glassInput) {
 wireSlider('cfg-eye-size', 'eyeSize');
 wireSlider('cfg-eye-gap', 'eyeGap');
 wireSlider('cfg-roundness', 'roundness');
+wireSlider('cfg-pupil-shape', 'pupilShape');
+wireSlider('cfg-blink-rate', 'blinkRate');
+wireSlider('cfg-glow', 'glow');
+wireSlider('cfg-avatar-size', 'avatarSize');
+
+// tono libre — color pickers nativos: el cuerpo deriva su sombra automaticamente
+// (lo = hi oscurecido 35%, el gradiente siempre coherente sin pensar en pares)
+function darken(hex: string, f: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const ch = (v: number) => Math.round(v * f).toString(16).padStart(2, '0');
+  return '#' + ch((n >> 16) & 255) + ch((n >> 8) & 255) + ch(n & 255);
+}
+const bodyCustom = document.getElementById('cfg-body-custom') as HTMLInputElement | null;
+if (bodyCustom) {
+  bodyCustom.value = avatarCfg.bodyHi;
+  bodyCustom.addEventListener('input', () => {
+    avatarCfg.bodyHi = bodyCustom.value;
+    avatarCfg.bodyLo = darken(bodyCustom.value, 0.62);
+    document.querySelectorAll('#cfg-body .swatch').forEach((s) => s.classList.remove('active'));
+    applyAvatarConfig(avatarCfg);
+    saveAvatarConfig(avatarCfg);
+  });
+}
+const eyeCustom = document.getElementById('cfg-eye-custom') as HTMLInputElement | null;
+if (eyeCustom) {
+  eyeCustom.value = avatarCfg.eyeColor;
+  eyeCustom.addEventListener('input', () => {
+    avatarCfg.eyeColor = eyeCustom.value;
+    document.querySelectorAll('#cfg-eyes .swatch').forEach((s) => s.classList.remove('active'));
+    applyAvatarConfig(avatarCfg);
+    saveAvatarConfig(avatarCfg);
+  });
+}
 
 void boot();
