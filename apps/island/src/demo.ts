@@ -84,7 +84,7 @@ export function demoItems(): (ApprovalItem | NoticeItem)[] {
     approval(
       'demo-notion-03',
       'notion.create_page',
-      'muse',
+      'openclaw',
       {
         parent: 'Bitácora / Kyro',
         title: 'Decisiones del diseño de la isla',
