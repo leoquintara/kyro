@@ -820,3 +820,29 @@ button:active { transform: scale(0.94) !important; }
   transition: x 0.12s ease-out, y 0.12s ease-out, cx 0.12s ease-out, cy 0.12s ease-out;
 }
 #avatar #mouth { filter: drop-shadow(0 0 1.4px rgba(69, 245, 232, 0.7)); }
+
+/* ---------- el avatar ES la experiencia ---------- */
+/* grande, protagonista — la isla se construye alrededor del robotcito,
+   no al revés. Mochi: el personaje es la interfaz */
+#avatar {
+  width: 46px;
+  height: 46px;
+  filter: drop-shadow(0 2px 10px rgba(69, 245, 232, 0.25)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.4));
+}
+#brand {
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px 4px 4px;
+}
+#brand .word { font-size: 13.5px; }
+
+/* la pill minimizada ES el avatar — casi nada más */
+#island.minimized { max-width: 108px; }
+#island.minimized #brand { padding: 4px 10px 4px 5px; gap: 6px; }
+#island.minimized #avatar {
+  width: 34px;
+  height: 34px;
+  animation: breathe 3.8s ease-in-out infinite;
+}
+#island.minimized #presence,
+#island.minimized .word { display: none; }

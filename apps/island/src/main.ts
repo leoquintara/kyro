@@ -410,7 +410,7 @@ function applyMini(state: boolean): void {
   document.getElementById('island')?.classList.toggle('minimized', state);
 }
 
-function evalMini(): void {
+let evalMini = function (): void {
   if (miniTimer) clearTimeout(miniTimer);
   const hasPending = currentItems.some((i) =>
     i.mode === 'approval' ? i.state === 'pending' : i.state === 'active',
