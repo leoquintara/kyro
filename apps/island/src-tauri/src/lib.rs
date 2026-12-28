@@ -12,6 +12,38 @@ struct DaemonAuth {
     token: String,
 }
 
+fn screen_to_window_css(
+    screen_x: f64,
+    screen_y: f64,
+    window_x: f64,
+    window_y: f64,
+    scale: f64,
+) -> [f64; 2] {
+    let scale = if scale > 0.0 { scale } else { 1.0 };
+    [(screen_x - window_x) / scale, (screen_y - window_y) / scale]
+}
+
+#[cfg(test)]
+mod cursor_tracking_tests {
+    use super::screen_to_window_css;
+
+    #[test]
+    fn global_cursor_is_emitted_in_webview_logical_coordinates() {
+        assert_eq!(
+            screen_to_window_css(1200.0, 700.0, 1000.0, 600.0, 2.0),
+            [100.0, 50.0]
+        );
+    }
+
+    #[test]
+    fn zero_scale_falls_back_without_panicking() {
+        assert_eq!(
+            screen_to_window_css(20.0, 30.0, 5.0, 10.0, 0.0),
+            [15.0, 20.0]
+        );
+    }
+}
+
 fn data_dir() -> std::path::PathBuf {
     // misma convención que el daemon: KYRO_DATA_DIR o ~/.kyro
     if let Ok(dir) = std::env::var("KYRO_DATA_DIR") {
@@ -150,7 +182,18 @@ pub fn run() {
                                 let yi = pos.y as i32;
                                 if (xi - last.0).abs() + (yi - last.1).abs() > 2 {
                                     last = (xi, yi);
-                                    let _ = tracker.emit("guardian-cursor", [pos.x, pos.y]);
+                                    let origin = tracker
+                                        .outer_position()
+                                        .unwrap_or(tauri::PhysicalPosition { x: 0, y: 0 });
+                                    let scale = tracker.scale_factor().unwrap_or(1.0);
+                                    let local = screen_to_window_css(
+                                        pos.x,
+                                        pos.y,
+                                        origin.x as f64,
+                                        origin.y as f64,
+                                        scale,
+                                    );
+                                    let _ = tracker.emit("guardian-cursor", local);
                                 }
                             }
                             std::thread::sleep(std::time::Duration::from_millis(33));
@@ -163,4 +206,3 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error al correr kyro island");
 }
-

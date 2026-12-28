@@ -5,6 +5,7 @@
 
 import { IslandClient } from './island-client';
 import { demoItems } from './demo';
+import { cursorTarget } from './cursor-tracking';
 import type { ActionableItem, ApprovalItem } from '@kyro/protocol';
 
 function el(tag: string, className?: string, text?: string): HTMLElement {
@@ -650,35 +651,36 @@ evalMini = function (): void {
   function wakeLerp(): void {
     if (!lerpId) lerpId = requestAnimationFrame(lerpTick);
   }
-  // fuente primaria: tracking nativo global — el cursor en cualquier parte
-  // del escritorio, emitido por rust. coords window-relative del evento
-  // el runtime de tauri 2 NO inyecta window.__TAURI__ salvo flag — el patron
-  // correcto es el mismo del invoke: dynamic import del paquete npm
-  // guard: solo en runtime tauri real — internals existe solo en la ventana
-  // nativa, en browser el import resolveria pero listen jamas dispararia
-  let nativeTracking = false;
-  const hasTauriRuntime = '__TAURI_INTERNALS__' in window;
-  if (hasTauriRuntime) import('@tauri-apps/api/event')
-    .then((mod) => {
-      nativeTracking = true;
-      void mod.listen<[number, number]>('guardian-cursor', (e) => {
-        const cx = window.innerWidth / 2;
-        const cy = window.innerHeight / 2;
-        targetX = Math.max(-1, Math.min(1, (e.payload[0] - cx) / 480));
-        targetY = Math.max(-1, Math.min(1, (e.payload[1] - cy) / 380));
-        wakeLerp();
+  // Rust envia coordenadas logicas relativas al webview. Si el listener
+  // nativo falla, mousemove sigue vivo: ninguna promesa puede apagarlo.
+  if ('__TAURI_INTERNALS__' in window) {
+    void import('@tauri-apps/api/event')
+      .then((mod) =>
+        mod.listen<[number, number]>('guardian-cursor', (e) => {
+          const target = cursorTarget(
+            e.payload[0],
+            e.payload[1],
+            window.innerWidth,
+          );
+          targetX = target.x;
+          targetY = target.y;
+          wakeLerp();
+        }),
+      )
+      .catch((error: unknown) => {
+        console.warn('No se pudo activar el seguimiento global del cursor:', error);
       });
-    })
-    .catch(() => {
-      // browser/demo sin runtime — queda el fallback mousemove
-    });
-  // fallback browser/demo: mousemove clasico dentro de la ventana
+  }
+
+  // Respaldo local permanente; también mantiene vivo el avatar en browser.
   document.addEventListener('mousemove', (e) => {
-    if (nativeTracking) return; // en la ventana nativa manda el tracking global
-    const cx = window.innerWidth / 2;
-    const cy = 40;
-    targetX = Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2)));
-    targetY = Math.max(-1, Math.min(1, (e.clientY - cy) / 500));
+    const target = cursorTarget(
+      e.clientX,
+      e.clientY,
+      window.innerWidth,
+    );
+    targetX = target.x;
+    targetY = target.y;
     wakeLerp();
   });
 
