@@ -694,6 +694,7 @@ interface AvatarConfig {
   roundness: number;
   pupilShape: number;
   eyeShape: 'round' | 'square' | 'capsule';
+  bodyShape: 'squircle' | 'square' | 'circle' | 'capsule' | 'oval';
   blinkRate: number;
   glow: number;
   avatarSize: number;
@@ -707,6 +708,7 @@ const AVATAR_DEFAULTS: AvatarConfig = {
   roundness: 7.4,
   pupilShape: 1,
   eyeShape: 'round' as const,
+  bodyShape: 'squircle' as const,
   blinkRate: 1,
   glow: 0.6,
   avatarSize: 72,
@@ -715,7 +717,31 @@ const AVATAR_DEFAULTS: AvatarConfig = {
 function applyAvatarConfig(cfg: AvatarConfig): void {
   document.getElementById('skin-hi')?.setAttribute('stop-color', cfg.bodyHi);
   document.getElementById('skin-lo')?.setAttribute('stop-color', cfg.bodyLo);
-  document.querySelector('#avatar .skin')?.setAttribute('rx', String(cfg.roundness));
+  // geometria del cuerpo — la base del caracter. rect cubre las formas
+  // angulares (rx modula), ellipse el huevo organico. squircle respeta el
+  // slider de redondez; las demas fijan su proporcion canonica
+  const bodyRect = document.querySelector('#avatar .skin-rect');
+  const bodyOval = document.querySelector('#avatar .skin-oval');
+  if (bodyRect && bodyOval) {
+    const oval = cfg.bodyShape === 'oval';
+    bodyRect.setAttribute('display', oval ? 'none' : 'inline');
+    bodyOval.setAttribute('display', oval ? 'inline' : 'none');
+    if (!oval) {
+      const dims: Record<string, [number, number, number, number, number]> = {
+        // x, y, width, height, rx
+        squircle: [4.4, 4.2, 23.2, 24.4, cfg.roundness],
+        square: [4.4, 4.2, 23.2, 24.4, 1.2],
+        circle: [4.6, 4.6, 22.8, 22.8, 11.4],
+        capsule: [5.6, 3.8, 20.8, 24.8, 10.4],
+      };
+      const d = dims[cfg.bodyShape] ?? dims['squircle']!;
+      bodyRect.setAttribute('x', String(d[0]));
+      bodyRect.setAttribute('y', String(d[1]));
+      bodyRect.setAttribute('width', String(d[2]));
+      bodyRect.setAttribute('height', String(d[3]));
+      bodyRect.setAttribute('rx', String(d[4]));
+    }
+  }
   // separacion simetrica desde el centro del viewbox (x=16)
   const cxL = 16 - cfg.eyeGap / 2;
   const cxR = 16 + cfg.eyeGap / 2;
@@ -839,6 +865,20 @@ wireSlider('cfg-pupil-shape', 'pupilShape');
 wireSlider('cfg-blink-rate', 'blinkRate');
 wireSlider('cfg-glow', 'glow');
 wireSlider('cfg-avatar-size', 'avatarSize');
+
+// geometria del cuerpo — squircle, cuadrado, circulo, capsula, huevo
+document.querySelectorAll('#cfg-body-shape .shape-swatch').forEach((el) => {
+  el.addEventListener('click', () => {
+    const shape = el.getAttribute('data-bshape');
+    if (shape === 'squircle' || shape === 'square' || shape === 'circle' || shape === 'capsule' || shape === 'oval') {
+      avatarCfg.bodyShape = shape;
+      document.querySelectorAll('#cfg-body-shape .shape-swatch').forEach((s) => s.classList.remove('active'));
+      el.classList.add('active');
+      applyAvatarConfig(avatarCfg);
+      saveAvatarConfig(avatarCfg);
+    }
+  });
+});
 
 // geometria de ojos — redondo, cuadrado, cilindro: el caracter cambia de base
 document.querySelectorAll('#cfg-eye-shape .shape-swatch').forEach((el) => {
