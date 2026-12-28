@@ -408,7 +408,14 @@ async function boot(): Promise<void> {
 // Colapsa a avatar-pill cuando no hay pendientes y el mouse no está encima;
 // expande al entrar el mouse o al llegar items. La isla ocupa atención
 // solo cuando tiene algo que decir — calma por defecto llevada a la forma.
-let autoMini = true;
+let autoMini = (() => {
+  try {
+    const saved = localStorage.getItem('kyro-automini');
+    return saved === null ? true : saved === 'true';
+  } catch {
+    return true;
+  }
+})();
 let minimized = false;
 let miniTimer: ReturnType<typeof setTimeout> | null = null;
 let hovering = false;
