@@ -155,6 +155,25 @@ export class IslandClient {
     });
   }
 
+  /// F3 — posponer: el item vuelve a pending tras durationMs
+  async snooze(itemId: string, durationMs: number): Promise<DecideResult> {
+    return this.decide({ v: 1, type: 'snooze', id: itemId, durationMs });
+  }
+
+  /// F13 — agentes vistos por la membrana, para presencia en la cabecera
+  async agents(): Promise<Array<{ agent: string; lastSeen: number }>> {
+    try {
+      const res = await this.fetchFn(`${this.opts.baseUrl}/agents`, {
+        headers: { authorization: `Bearer ${this.opts.token}` },
+      });
+      if (!res.ok) return [];
+      const body = (await res.json()) as { agents?: Array<{ agent: string; lastSeen: number }> };
+      return body.agents ?? [];
+    } catch {
+      return [];
+    }
+  }
+
   /// F15 — pisar/soltar el freno de emergencia de la membrana entera
   async brake(engage: boolean): Promise<boolean> {
     try {

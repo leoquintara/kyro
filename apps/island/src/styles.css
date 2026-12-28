@@ -551,3 +551,93 @@ button:focus-visible {
   -webkit-background-clip: text;
   background-clip: text;
 }
+
+/* ---------- F9 risk heat — el borde cuenta la clase ---------- */
+.item.risk-external {
+  border-left: 3px solid var(--red);
+}
+.item.risk-irreversible {
+  border-left: 3px solid var(--amber);
+}
+.item.risk-reversible {
+  border-left: 3px solid var(--green);
+}
+.item.risk-read {
+  border-left: 3px solid var(--ink-faint);
+}
+
+/* ---------- F5 chips de feedback ---------- */
+.chip {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 6px 13px;
+  font-size: 11px;
+}
+.chip:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--teal);
+}
+.chip.ghost {
+  background: transparent;
+  color: var(--ink-dim);
+}
+
+/* ---------- F4 burst groups ---------- */
+.burst-group {
+  border: 1px solid rgba(25, 139, 248, 0.18);
+  border-radius: var(--radius-md);
+  padding: 8px;
+  margin-bottom: 10px;
+  background: rgba(25, 139, 248, 0.03);
+}
+.burst-group .item {
+  margin-bottom: 6px;
+}
+.burst-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 8px;
+}
+.burst-agent {
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--blue);
+}
+.burst-count {
+  font-size: 10px;
+  color: var(--ink-faint);
+  flex: 1;
+}
+button.xs {
+  padding: 4px 12px;
+  font-size: 10.5px;
+}
+
+/* ---------- F13 presencia ---------- */
+#presence {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.presence-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink-faint);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.presence-dot.active {
+  background: rgba(0, 214, 212, 0.15);
+  color: var(--teal);
+  border-color: rgba(0, 214, 212, 0.4);
+  box-shadow: 0 0 8px rgba(0, 214, 212, 0.25);
+}

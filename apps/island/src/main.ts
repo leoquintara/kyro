@@ -5,7 +5,7 @@
 
 import { IslandClient } from './island-client';
 import { demoItems } from './demo';
-import type { ActionableItem } from '@kyro/protocol';
+import type { ActionableItem, ApprovalItem } from '@kyro/protocol';
 
 function el(tag: string, className?: string, text?: string): HTMLElement {
   const node = document.createElement(tag);
@@ -29,26 +29,26 @@ function expiryText(ts?: number): string | null {
   return `expira en ${Math.floor(mins / 60)}h ${mins % 60}m`;
 }
 
-// estado compartido de render — los onclick lo usan por closure
+// ---- estado de UI ----
+
 interface DecideLike {
   approve: (id: string) => unknown;
   approveEdited?: (id: string, args: Record<string, unknown>) => unknown;
   deny: (id: string, note?: string) => unknown;
   grant?: (id: string, durationMs: number) => unknown;
+  snooze?: (id: string, durationMs: number) => unknown;
   brake?: (engage: boolean) => unknown;
+  agents?: () => Promise<Array<{ agent: string; lastSeen: number }>>;
 }
-let decide: DecideLike = {
-  approve: () => undefined,
-  deny: () => undefined,
-};
+let decide: DecideLike = { approve: () => undefined, deny: () => undefined };
 
-// estado de edición por item — sobrevive re-renders parciales dentro de la sesión
 const editingItems = new Set<string>();
+const denyMenuFor = new Set<string>();
+const snoozeMenuFor = new Set<string>();
 let braking = false;
+let currentItems: ActionableItem[] = [];
 
-/// coerción de tipo: el input devuelve string, pero si el valor original era
-/// número/boolean y el texto parsea, preservamos el tipo — editar no debe
-/// degradar el payload
+/// coerción de tipos en edición — editar no debe degradar el payload
 function coerce(original: unknown, text: string): unknown {
   if (typeof original === 'number' && text.trim() !== '' && !isNaN(Number(text)))
     return Number(text);
@@ -57,7 +57,14 @@ function coerce(original: unknown, text: string): unknown {
   return text;
 }
 
-let currentItems: ActionableItem[] = [];
+// ---- F5 — chips de feedback estructurado para denegación ----
+const DENY_CHIPS = ['tono', 'timing', 'destinatario', 'contenido'] as const;
+// ---- F3 — opciones de snooze ----
+const SNOOZE_OPTIONS: Array<{ label: string; ms: number }> = [
+  { label: '15m', ms: 900_000 },
+  { label: '1h', ms: 3_600_000 },
+  { label: '4h', ms: 14_400_000 },
+];
 
 function render(items: ActionableItem[]): void {
   currentItems = items;
@@ -65,6 +72,7 @@ function render(items: ActionableItem[]): void {
   const empty = document.getElementById('empty');
   if (!tray || !empty) return;
   tray.replaceChildren();
+
   const visible = items.filter((i) =>
     i.mode === 'approval' ? i.state === 'pending' : i.state === 'active',
   );
@@ -72,118 +80,208 @@ function render(items: ActionableItem[]): void {
   const island = document.getElementById('island');
   if (island) island.classList.toggle('compact', visible.length === 0);
 
-  for (const item of visible) {
-    if (item.mode === 'notice') {
-      const line = el('div', 'notice-line', item.title);
-      line.appendChild(el('span', 'nmeta', relTime(item.createdAt)));
-      tray.appendChild(line);
-      continue;
+  // F4 — burst grouping: 2+ pendientes del mismo agente se agrupan bajo
+  // un header de sesión con acciones de lote. La bandeja muestra propósitos.
+  const approvals = visible.filter((i): i is ApprovalItem => i.mode === 'approval');
+  const notices = visible.filter((i) => i.mode === 'notice');
+  const byAgent = new Map<string, ApprovalItem[]>();
+  for (const a of approvals) {
+    const list = byAgent.get(a.origin.agent) ?? [];
+    list.push(a);
+    byAgent.set(a.origin.agent, list);
+  }
+
+  for (const [agent, group] of byAgent) {
+    if (group.length >= 2) {
+      renderGroup(tray, agent, group);
+    } else {
+      for (const item of group) renderCard(tray, item);
     }
+  }
+  for (const notice of notices) {
+    const line = el('div', 'notice-line', notice.title);
+    const meta = el('span', 'nmeta', relTime(notice.createdAt));
+    line.appendChild(meta);
+    tray.appendChild(line);
+  }
+}
 
-    const card = el('div', 'item');
+/// F4/F2 — header de grupo burst con decisiones en lote
+function renderGroup(tray: HTMLElement, agent: string, group: ApprovalItem[]): void {
+  const wrap = el('div', 'burst-group');
+  const head = el('div', 'burst-head');
+  head.appendChild(el('span', 'burst-agent', agent));
+  head.appendChild(el('span', 'burst-count', `${group.length} pendientes`));
 
-    const head = el('div', 'item-head');
-    head.appendChild(el('span', 'kind-chip', item.kind));
-    const meta = el('span', 'item-meta');
-    meta.appendChild(el('b', '', item.origin.agent));
-    meta.appendChild(document.createTextNode(` · ${relTime(item.createdAt)}`));
-    head.appendChild(meta);
-    card.appendChild(head);
+  const batchApprove = el('button', 'approve xs', `Aprobar ${group.length}`) as HTMLButtonElement;
+  batchApprove.title =
+    'Decisión en lote — cada item se verifica individualmente (exactly-once por item)';
+  batchApprove.onclick = () => {
+    for (const item of group) void decide.approve(item.id);
+  };
+  const batchDeny = el('button', 'deny xs', 'Denegar') as HTMLButtonElement;
+  batchDeny.onclick = () => {
+    const note = window.prompt('¿Por qué no? (llega al agente — opcional)') ?? '';
+    for (const item of group) void decide.deny(item.id, note || undefined);
+  };
+  head.appendChild(batchApprove);
+  head.appendChild(batchDeny);
+  wrap.appendChild(head);
+  for (const item of group) renderCard(wrap, item);
+  tray.appendChild(wrap);
+}
 
-    const isEditing = editingItems.has(item.id);
-    if (item.fields?.length) {
-      const fields = el('div', 'fields');
-      for (const f of item.fields) {
-        const row = el('div', 'frow');
-        row.appendChild(el('span', 'flabel', f.label));
-        const val = el('span', 'fvalue', f.value);
-        if (isEditing) {
-          val.contentEditable = 'true';
-          val.spellcheck = false;
-          val.dataset.key = f.key;
-        }
-        row.appendChild(val);
-        fields.appendChild(row);
+function renderCard(parent: HTMLElement, item: ApprovalItem): void {
+  const card = el('div', 'item');
+  // F9 — risk heat: el borde cuenta la clase antes que el texto
+  if (item.riskClass) card.classList.add(`risk-${item.riskClass}`);
+
+  const head = el('div', 'item-head');
+  head.appendChild(el('span', 'kind-chip', item.kind));
+  const meta = el('span', 'item-meta');
+  meta.appendChild(el('b', '', item.origin.agent));
+  meta.appendChild(document.createTextNode(` · ${relTime(item.createdAt)}`));
+  head.appendChild(meta);
+  card.appendChild(head);
+
+  const isEditing = editingItems.has(item.id);
+  if (item.fields?.length) {
+    const fields = el('div', 'fields');
+    for (const f of item.fields) {
+      const row = el('div', 'frow');
+      row.appendChild(el('span', 'flabel', f.label));
+      const val = el('span', 'fvalue', f.value);
+      if (isEditing) {
+        val.contentEditable = 'true';
+        val.spellcheck = false;
+        val.dataset.key = f.key ?? f.label;
       }
-      card.appendChild(fields);
+      row.appendChild(val);
+      fields.appendChild(row);
     }
+    card.appendChild(fields);
+  }
 
-    if (item.holdReason) card.appendChild(el('div', 'holdreason', item.holdReason));
+  if (item.holdReason) card.appendChild(el('div', 'holdreason', item.holdReason));
+  const exp = expiryText(item.expiresAt);
+  if (exp) card.appendChild(el('div', 'expiry', `⏱ ${exp}`));
 
-    const exp = expiryText(item.expiresAt);
-    if (exp) card.appendChild(el('div', 'expiry', `⏱ ${exp}`));
+  const actions = el('div', 'actions');
 
-    const actions = el('div', 'actions');
-
-    if (isEditing) {
-      // F6 — aprobar edición: recolectar valores, coerción de tipos, firmar
-      const approveEditedBtn = el(
-        'button',
-        'approve-edited',
-        'Aprobar edición',
-      ) as HTMLButtonElement;
-      approveEditedBtn.onclick = () => {
-        const editedArgs: Record<string, unknown> = { ...item.payload.arguments };
-        card.querySelectorAll('.fvalue[data-key]').forEach((node) => {
-          const key = (node as HTMLElement).dataset.key!;
-          const original = item.payload.arguments[key];
-          editedArgs[key] = coerce(original, (node as HTMLElement).textContent ?? '');
-        });
-        editingItems.delete(item.id);
-        card.classList.add('resolving');
-        void decide.approveEdited?.(item.id, editedArgs);
+  if (isEditing) {
+    const approveEditedBtn = el('button', 'approve-edited', 'Aprobar edición') as HTMLButtonElement;
+    approveEditedBtn.onclick = () => {
+      const editedArgs: Record<string, unknown> = { ...item.payload.arguments };
+      card.querySelectorAll('.fvalue[data-key]').forEach((node) => {
+        const key = (node as HTMLElement).dataset.key!;
+        const original = item.payload.arguments[key];
+        editedArgs[key] = coerce(original, (node as HTMLElement).textContent ?? '');
+      });
+      editingItems.delete(item.id);
+      card.classList.add('resolving');
+      void decide.approveEdited?.(item.id, editedArgs);
+    };
+    const cancelBtn = el('button', 'deny', 'Cancelar') as HTMLButtonElement;
+    cancelBtn.onclick = () => {
+      editingItems.delete(item.id);
+      render(currentItems);
+    };
+    actions.appendChild(approveEditedBtn);
+    actions.appendChild(cancelBtn);
+  } else if (denyMenuFor.has(item.id)) {
+    // F5 — chips de feedback estructurado: la denegación enseña al agente
+    for (const chip of DENY_CHIPS) {
+      const chipBtn = el('button', 'chip', chip) as HTMLButtonElement;
+      chipBtn.onclick = () => {
+        denyMenuFor.delete(item.id);
+        card.classList.add('denying');
+        void decide.deny(item.id, chip);
       };
-      const cancelBtn = el('button', 'deny', 'Cancelar') as HTMLButtonElement;
-      cancelBtn.onclick = () => {
-        editingItems.delete(item.id);
+      actions.appendChild(chipBtn);
+    }
+    const customBtn = el('button', 'chip ghost', 'otro…') as HTMLButtonElement;
+    customBtn.onclick = () => {
+      const note = window.prompt('¿Por qué no? (llega al agente)') ?? '';
+      denyMenuFor.delete(item.id);
+      if (note) {
+        card.classList.add('denying');
+        void decide.deny(item.id, note);
+      } else {
+        render(currentItems);
+      }
+    };
+    const cancelChip = el('button', 'chip ghost', '×') as HTMLButtonElement;
+    cancelChip.onclick = () => {
+      denyMenuFor.delete(item.id);
+      render(currentItems);
+    };
+    actions.appendChild(customBtn);
+    actions.appendChild(cancelChip);
+  } else if (snoozeMenuFor.has(item.id)) {
+    // F3 — opciones de posposición
+    for (const opt of SNOOZE_OPTIONS) {
+      const optBtn = el('button', 'chip', opt.label) as HTMLButtonElement;
+      optBtn.onclick = () => {
+        snoozeMenuFor.delete(item.id);
+        card.classList.add('resolving');
+        void decide.snooze?.(item.id, opt.ms);
+      };
+      actions.appendChild(optBtn);
+    }
+    const cancelSnooze = el('button', 'chip ghost', '×') as HTMLButtonElement;
+    cancelSnooze.onclick = () => {
+      snoozeMenuFor.delete(item.id);
+      render(currentItems);
+    };
+    actions.appendChild(cancelSnooze);
+  } else {
+    const approveBtn = el('button', 'approve', 'Aprobar') as HTMLButtonElement;
+    approveBtn.accessKey = 'a';
+    approveBtn.onclick = () => {
+      card.classList.add('resolving');
+      void decide.approve(item.id);
+    };
+    const denyBtn = el('button', 'deny', 'Denegar') as HTMLButtonElement;
+    denyBtn.accessKey = 'd';
+    denyBtn.onclick = () => {
+      denyMenuFor.add(item.id);
+      render(currentItems);
+    };
+    actions.appendChild(approveBtn);
+    actions.appendChild(denyBtn);
+
+    if (decide.snooze) {
+      const snoozeBtn = el('button', 'edit', 'Zzz') as HTMLButtonElement;
+      snoozeBtn.title = 'Posponer — vuelve a aparecer más tarde';
+      snoozeBtn.onclick = () => {
+        snoozeMenuFor.add(item.id);
         render(currentItems);
       };
-      actions.appendChild(approveEditedBtn);
-      actions.appendChild(cancelBtn);
-    } else {
-      const approveBtn = el('button', 'approve', 'Aprobar') as HTMLButtonElement;
-      approveBtn.accessKey = 'a';
-      approveBtn.onclick = () => {
-        card.classList.add('resolving');
-        void decide.approve(item.id);
-      };
-      const denyBtn = el('button', 'deny', 'Denegar') as HTMLButtonElement;
-      denyBtn.accessKey = 'd';
-      denyBtn.onclick = () => {
-        const note = window.prompt('¿Por qué no? (llega al agente — opcional)') ?? '';
-        card.classList.add('denying');
-        void decide.deny(item.id, note || undefined);
-      };
-      actions.appendChild(approveBtn);
-      actions.appendChild(denyBtn);
-
-      // F6 — editar: los fields se vuelven contenteditable
-      if (item.fields?.length && decide.approveEdited) {
-        const editBtn = el('button', 'edit', 'Editar') as HTMLButtonElement;
-        editBtn.title = 'Corregir argumentos antes de aprobar — firmas exactamente lo editado';
-        editBtn.onclick = () => {
-          editingItems.add(item.id);
-          render(currentItems);
-        };
-        actions.appendChild(editBtn);
-      }
-
-      // F1 — confiar 1h: grant para agent+kind (jamás external)
-      if (decide.grant && item.riskClass !== 'external') {
-        const grantBtn = el('button', 'grant', 'Confiar 1h') as HTMLButtonElement;
-        grantBtn.title =
-          'Aprobar este y autonomizar agent+kind por 1 hora — auditado y revocable por expiración';
-        grantBtn.onclick = () => {
-          card.classList.add('resolving');
-          void decide.grant?.(item.id, 3_600_000);
-        };
-        actions.appendChild(grantBtn);
-      }
+      actions.appendChild(snoozeBtn);
     }
-    card.appendChild(actions);
 
-    tray.appendChild(card);
+    if (item.fields?.length && decide.approveEdited) {
+      const editBtn = el('button', 'edit', 'Editar') as HTMLButtonElement;
+      editBtn.title = 'Corregir argumentos antes de aprobar — firmas exactamente lo editado';
+      editBtn.onclick = () => {
+        editingItems.add(item.id);
+        render(currentItems);
+      };
+      actions.appendChild(editBtn);
+    }
+
+    if (decide.grant && item.riskClass !== 'external') {
+      const grantBtn = el('button', 'grant', 'Confiar 1h') as HTMLButtonElement;
+      grantBtn.title = 'Aprobar este y autonomizar agent+kind por 1 hora — auditado, expira solo';
+      grantBtn.onclick = () => {
+        card.classList.add('resolving');
+        void decide.grant?.(item.id, 3_600_000);
+      };
+      actions.appendChild(grantBtn);
+    }
   }
+  card.appendChild(actions);
+  parent.appendChild(card);
 }
 
 function setConn(state: 'ok' | 'off' | 'idle'): void {
@@ -192,6 +290,22 @@ function setConn(state: 'ok' | 'off' | 'idle'): void {
 }
 
 const isDemo = new URLSearchParams(location.search).has('demo');
+
+// F13 — presencia: dots de agentes activos en la cabecera
+async function refreshPresence(): Promise<void> {
+  if (!decide.agents) return;
+  const agents = await decide.agents();
+  const holder = document.getElementById('presence');
+  if (!holder) return;
+  holder.replaceChildren();
+  const activeMs = 10 * 60 * 1000;
+  for (const a of agents.slice(0, 6)) {
+    const active = Date.now() - a.lastSeen < activeMs;
+    const dot = el('span', `presence-dot${active ? ' active' : ''}`, a.agent.slice(0, 2));
+    (dot as HTMLElement).title = `${a.agent} — ${relTime(a.lastSeen)}`;
+    holder.appendChild(dot);
+  }
+}
 
 async function boot(): Promise<void> {
   if (isDemo) {
@@ -202,12 +316,19 @@ async function boot(): Promise<void> {
       approveEdited: (id, args) => console.log('demo approveEdited', id, args),
       deny: (id, note) => console.log('demo deny', id, note),
       grant: (id, ms) => console.log('demo grant', id, ms),
+      snooze: (id, ms) => console.log('demo snooze', id, ms),
       brake: (engage) => {
         console.log('demo brake', engage);
         return true;
       },
+      agents: () =>
+        Promise.resolve([
+          { agent: 'openclaw', lastSeen: Date.now() - 30_000 },
+          { agent: 'devin', lastSeen: Date.now() - 400_000 },
+        ]),
     };
     render(demoItems());
+    void refreshPresence();
     return;
   }
   const { invoke } = await import('@tauri-apps/api/core');
@@ -227,6 +348,8 @@ async function boot(): Promise<void> {
   });
   decide = client;
   void client.connect();
+  void refreshPresence();
+  setInterval(() => void refreshPresence(), 30_000);
 }
 
 // F15 — wiring del freno: una sola vez, independiente del render

@@ -78,6 +78,8 @@ export class SurfaceHub implements Channel {
 // ---- wiring completo ----
 
 export interface DaemonServerOptions {
+  /// hook opcional — main.ts lo usa para persistir reglas calientes al config
+  onRuleAdded?: ((rule: { pattern: string; class: string }) => void) | undefined;
   engine: GatewayEngine;
   hub: SurfaceHub;
   port: number;
@@ -181,6 +183,54 @@ export async function startDaemonServer(opts: DaemonServerOptions): Promise<{
       res
         .writeHead(200, { 'content-type': 'application/json' })
         .end(JSON.stringify({ grants: opts.engine.listGrants(), brake: opts.engine.brakeEngaged }));
+      return;
+    }
+
+    // F10 — crear regla de manifiesto en caliente. Persistirla en el config
+    // es responsabilidad del caller de daemon (main.ts vía hook opcional).
+    if (req.url === '/rules' && req.method === 'POST') {
+      const body = await readBody(req);
+      let parsed: { pattern?: unknown; class?: unknown };
+      try {
+        parsed = JSON.parse(body) as typeof parsed;
+      } catch {
+        res.writeHead(400).end('{"error":"json inválido"}');
+        return;
+      }
+      const validClasses = ['read', 'reversible', 'irreversible', 'external'];
+      if (
+        typeof parsed.pattern !== 'string' ||
+        !/^[^/]+\/[^/]+$/.test(parsed.pattern) ||
+        typeof parsed.class !== 'string' ||
+        !validClasses.includes(parsed.class)
+      ) {
+        res.writeHead(400).end('{"error":"pattern server/tool y class válida requeridos"}');
+        return;
+      }
+      const rule = opts.engine.addManifestRule(
+        parsed.pattern,
+        parsed.class as 'read' | 'reversible' | 'irreversible' | 'external',
+      );
+      opts.onRuleAdded?.(rule);
+      res
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ ok: true, rule }));
+      return;
+    }
+
+    // F13 — presencia de agentes vista por la membrana
+    if (req.url === '/agents' && req.method === 'GET') {
+      res
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ agents: opts.engine.listAgents() }));
+      return;
+    }
+
+    // F19 — métricas de la membrana misma
+    if (req.url === '/metrics' && req.method === 'GET') {
+      res
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ metrics: opts.engine.metrics(), brake: opts.engine.brakeEngaged }));
       return;
     }
 

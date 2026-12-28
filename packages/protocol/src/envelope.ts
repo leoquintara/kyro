@@ -35,7 +35,14 @@ export interface ToolCallPayload {
 /// 'cancelled': el agente retiró la acción antes de resolución.
 /// 'failed': aprobado pero la ejecución upstream falló.
 export type ApprovalState =
-  'pending' | 'approved' | 'executing' | 'executed' | 'denied' | 'expired' | 'cancelled' | 'failed'
+  | 'pending'
+  | 'approved'
+  | 'executing'
+  | 'executed'
+  | 'denied'
+  | 'expired'
+  | 'cancelled'
+  | 'failed'
   | 'snoozed';
 
 /// NoticeItem: active → acknowledged / dismissed / expired (terminales)

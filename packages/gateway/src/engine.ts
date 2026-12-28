@@ -41,7 +41,10 @@ export class GatewayEngine {
   private brake = false;
   /// F10 — overlay de reglas creadas en caliente (desde la isla). Prevalece
   /// sobre el manifiesto estático: es la palabra MÁS reciente del usuario.
-  private readonly manifestOverlay = new Map<string, 'read' | 'reversible' | 'irreversible' | 'external'>();
+  private readonly manifestOverlay = new Map<
+    string,
+    'read' | 'reversible' | 'irreversible' | 'external'
+  >();
   /// F13 — última actividad por agente, para presencia en superficies
   private readonly agentActivity = new Map<string, number>();
   /// F19 — contadores de la membrana misma
@@ -336,7 +339,12 @@ export class GatewayEngine {
       }));
       if (!snoozed) return { status: 'already_resolved', itemId: item.id, state: item.state };
       this.counters.snoozed++;
-      this.record({ event: 'snoozed', itemId: item.id, channel: attestation.channel, detail: `wakeAt en ${Math.round(decision.durationMs / 60000)}min` });
+      this.record({
+        event: 'snoozed',
+        itemId: item.id,
+        channel: attestation.channel,
+        detail: `wakeAt en ${Math.round(decision.durationMs / 60000)}min`,
+      });
       await this.broadcast(snoozed);
       return { status: 'snoozed', itemId: item.id };
     }

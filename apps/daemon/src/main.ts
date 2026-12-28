@@ -1,7 +1,7 @@
 // kyro-daemon — proceso persistente de la membrana.
 // Uso: tsx src/main.ts [ruta-config]   (default: ./kyro.config.json)
 
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { GatewayEngine, McpUpstreamConnection, startExpirySweep } from '@kyro/gateway';
 import type { Channel } from '@kyro/gateway';
@@ -80,6 +80,22 @@ export async function boot(configPath: string): Promise<{
     serverIds,
     upstreamTools: (id) => upstreams.get(id)?.toolNames() ?? [],
     annotationsFor: (id, tool) => upstreams.get(id)?.annotationsFor(tool),
+    // F10 — las reglas creadas en caliente se persisten al config: la política
+    // aprendida sobrevive reinicios (a diferencia de los grants, que no — por diseño)
+    onRuleAdded: (rule) => {
+      void (async () => {
+        try {
+          const current = JSON.parse(await readFile(configPath, 'utf8')) as Record<string, unknown>;
+          const manifest = (current.manifest ?? {}) as Record<string, string>;
+          manifest[rule.pattern] = rule.class;
+          current.manifest = manifest;
+          await writeFile(configPath, JSON.stringify(current, null, 2) + '\n', 'utf8');
+        } catch {
+          // persistencia best-effort: la regla ya vive en memoria — un config
+          // ilegible no debe romper el gesto del humano
+        }
+      })();
+    },
   });
 
   console.log(`[kyro] daemon listo en http://127.0.0.1:${config.port}/mcp`);

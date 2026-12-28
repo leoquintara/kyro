@@ -115,7 +115,10 @@ describe('F3 snooze', () => {
 
   it('item que expira dormido muere expired — posponer no congela el anti-rancio', async () => {
     const item = await heldNotion('p1');
-    await engine.resolve({ v: 1, type: 'snooze', id: item.id, durationMs: 300_000 }, { channel: 'x' });
+    await engine.resolve(
+      { v: 1, type: 'snooze', id: item.id, durationMs: 300_000 },
+      { channel: 'x' },
+    );
     now += 610_000; // ttl 600s expiró — aunque el wake de 300s también pasó, expirar manda
     await engine.expireSweep();
     const final = channel
@@ -132,18 +135,28 @@ describe('F3 snooze', () => {
 describe('F10 rules desde la isla + floor external', () => {
   it('regla overlay de-escala lo anotado como destructivo — palabra del usuario', async () => {
     engine.addManifestRule('notion/delete_page', 'reversible');
-    const r = await engine.intercept('openclaw', 'notion__delete_page', { id: 'p1' }, {
-      destructiveHint: true,
-    });
+    const r = await engine.intercept(
+      'openclaw',
+      'notion__delete_page',
+      { id: 'p1' },
+      {
+        destructiveHint: true,
+      },
+    );
     expect(r.status).toBe('executed'); // pasó directo por regla explícita
     expect(engine.manifestRules()).toHaveLength(1);
   });
 
   it('floor external: ni el overlay puede hacer passthrough lo openWorldHint', async () => {
     engine.addManifestRule('gmail/send_message', 'read'); // el usuario lo intenta
-    const r = await engine.intercept('openclaw', 'gmail__send_message', { to: 'x@y.z' }, {
-      openWorldHint: true,
-    });
+    const r = await engine.intercept(
+      'openclaw',
+      'gmail__send_message',
+      { to: 'x@y.z' },
+      {
+        openWorldHint: true,
+      },
+    );
     // el floor gana: se retiene igual — jamás passthrough con efectos en el mundo
     expect(r.status).toBe('pending_approval');
     const item = channel
@@ -156,9 +169,14 @@ describe('F10 rules desde la isla + floor external', () => {
 
   it('sin openWorldHint el overlay sí manda — el floor es específico, no paranoico', async () => {
     engine.addManifestRule('gmail/archive_thread', 'read');
-    const r = await engine.intercept('openclaw', 'gmail__archive_thread', { id: 't1' }, {
-      destructiveHint: true, // destructivo pero NO external
-    });
+    const r = await engine.intercept(
+      'openclaw',
+      'gmail__archive_thread',
+      { id: 't1' },
+      {
+        destructiveHint: true, // destructivo pero NO external
+      },
+    );
     expect(r.status).toBe('executed');
   });
 
@@ -173,9 +191,14 @@ describe('F10 rules desde la isla + floor external', () => {
       manifest: { 'notion/delete_page': 'irreversible' },
     });
     engine2.addManifestRule('notion/delete_page', 'reversible');
-    const r = await engine2.intercept('openclaw', 'notion__delete_page', { id: 'p1' }, {
-      destructiveHint: true,
-    });
+    const r = await engine2.intercept(
+      'openclaw',
+      'notion__delete_page',
+      { id: 'p1' },
+      {
+        destructiveHint: true,
+      },
+    );
     expect(r.status).toBe('executed'); // overlay ganó al manifiesto estático
   });
 });
@@ -218,9 +241,14 @@ describe('P1 evicción — memoria acotada', () => {
   it('terminales por encima del cap salen con remove broadcasteado', async () => {
     // cap = 5 en este harness. Crear 7 items ejecutados.
     for (let i = 0; i < 7; i++) {
-      await engine.intercept('openclaw', 'notion__delete_page', { id: `p${i}` }, {
-        destructiveHint: true,
-      });
+      await engine.intercept(
+        'openclaw',
+        'notion__delete_page',
+        { id: `p${i}` },
+        {
+          destructiveHint: true,
+        },
+      );
       const item = channel
         .upsertedItems()
         .filter((x): x is ApprovalItem => x.mode === 'approval')

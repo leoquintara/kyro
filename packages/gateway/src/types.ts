@@ -166,7 +166,7 @@ export interface GatewayConfig {
   /// Reloj inyectable — los tests controlan el tiempo.
   now?: () => number;
   idGen?: () => string;
-  audit?: AuditSink;  /// P1 — máximo de items terminales retenidos en memoria antes de evicción
+  audit?: AuditSink; /// P1 — máximo de items terminales retenidos en memoria antes de evicción
   /// en sweep. Default 200 si ausente.
   terminalCap?: number;
 }
