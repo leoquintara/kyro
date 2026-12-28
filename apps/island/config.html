@@ -51,7 +51,7 @@
         <section class="hub-panel active" id="panel-apariencia">
           <h2>Apariencia</h2>
           <p class="hub-sub">el guardián que vigila tu isla</p>
-          <div id="hub-preview">
+          <div class="widget widget-preview"><div class="widget-head"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg><span>guardián</span></div><div id="hub-preview">
             <svg id="avatar" viewBox="0 0 32 32" aria-label="kyro">
               <defs>
                 <radialGradient id="skin" cx="0.38" cy="0.3" r="1">
@@ -66,6 +66,8 @@
               </g>
             </svg>
           </div>
+          </div>
+          <div class="widget"><div class="widget-head"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 2.7l5.7 5.7a8 8 0 11-11.4 0L12 2.7z"/></svg><span>cuerpo</span></div>
           <div class="cfg-row">
             <label>cuerpo</label>
             <div class="swatches" id="cfg-body">
@@ -76,6 +78,21 @@
               <button class="swatch" data-hi="#3d2d4e" data-lo="#251a33" style="background:#31233f" title="violeta"></button>
             </div>
           </div>
+                    <div class="cfg-row">
+            <label>geometria cuerpo</label>
+            <div class="swatches shape-swatches" id="cfg-body-shape">
+              <button class="swatch shape-swatch active" data-bshape="squircle" title="squircle"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="5" fill="currentColor"/></svg></button>
+              <button class="swatch shape-swatch" data-bshape="square" title="cuadrado"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="1" fill="currentColor"/></svg></button>
+              <button class="swatch shape-swatch" data-bshape="circle" title="circulo"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" fill="currentColor"/></svg></button>
+              <button class="swatch shape-swatch" data-bshape="capsule" title="capsula"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="4.5" fill="currentColor"/></svg></button>
+              <button class="swatch shape-swatch" data-bshape="oval" title="huevo"><svg viewBox="0 0 20 20"><ellipse cx="10" cy="10.5" rx="6" ry="7" fill="currentColor"/></svg></button>
+            </div>
+          <div class="cfg-row">
+            <label>redondez</label>
+            <input type="range" id="cfg-roundness" min="4" max="12" step="0.2" value="7.4" />
+          </div>
+          </div>
+          <div class="widget"><div class="widget-head"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg><span>ojos</span></div>
           <div class="cfg-row">
             <label>ojos</label>
             <div class="swatches" id="cfg-eyes">
@@ -93,19 +110,6 @@
             <label>separación</label>
             <input type="range" id="cfg-eye-gap" min="6" max="12" step="0.2" value="8.8" />
           </div>
-          <div class="cfg-row">
-            <label>geometria cuerpo</label>
-            <div class="swatches shape-swatches" id="cfg-body-shape">
-              <button class="swatch shape-swatch active" data-bshape="squircle" title="squircle"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="5" fill="currentColor"/></svg></button>
-              <button class="swatch shape-swatch" data-bshape="square" title="cuadrado"><svg viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="1" fill="currentColor"/></svg></button>
-              <button class="swatch shape-swatch" data-bshape="circle" title="circulo"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5" fill="currentColor"/></svg></button>
-              <button class="swatch shape-swatch" data-bshape="capsule" title="capsula"><svg viewBox="0 0 20 20"><rect x="5.5" y="2.5" width="9" height="15" rx="4.5" fill="currentColor"/></svg></button>
-              <button class="swatch shape-swatch" data-bshape="oval" title="huevo"><svg viewBox="0 0 20 20"><ellipse cx="10" cy="10.5" rx="6" ry="7" fill="currentColor"/></svg></button>
-            </div>
-          </div>
-          <div class="cfg-row">
-            <label>redondez</label>
-            <input type="range" id="cfg-roundness" min="4" max="12" step="0.2" value="7.4" />
           </div>
           <div class="cfg-row">
             <label>tono libre</label>
@@ -138,10 +142,13 @@
             <label>tamaño</label>
             <input type="range" id="cfg-avatar-size" min="48" max="110" step="1" value="72" />
           </div>
+          </div>
+          <div class="widget"><div class="widget-head"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18"/></svg><span>material y presencia</span></div>
           <div class="cfg-row">
             <label>vidrio</label>
             <input type="range" id="cfg-glass" min="0.1" max="0.85" step="0.01" value="0.78" />
           </div>
+                  </div>
         </section>
 
         <section class="hub-panel" id="panel-comportamiento">
