@@ -27,22 +27,52 @@ fn data_dir() -> std::path::PathBuf {
 /// una ventana transparente captura clicks aunque el contenido visual sea
 /// una pill pequeña. La única cura real: la ventana OS ES del tamaño de lo
 /// visible. Re-centra horizontal manteniendo y fija (top-center estilo isla).
-#[tauri::command]
-fn open_config_window(app: tauri::AppHandle) -> Result<(), String> {
-    // una sola ventana de config — si ya existe, se enfoca
-    if let Some(win) = app.get_webview_window("config") {
-        win.set_focus().map_err(|e| e.to_string())?;
-        return Ok(());
+// el hub de configuracion — playbook coucou: una WebView2 creada en runtime
+// sale EN BLANCO en windows (bug que coucou documenta en su lib.rs). la
+// ventana que funciona es la que existe desde el arranque: se crea oculta
+// en setup, cerrar solo la oculta, y abrir es show()+focus()
+pub const HUB_LABEL: &str = "config";
+
+fn config_url(app: &tauri::AppHandle) -> tauri::WebviewUrl {
+    #[cfg(dev)]
+    if let Some(mut base) = app.config().build.dev_url.clone() {
+        base.set_path("/config.html");
+        return tauri::WebviewUrl::External(base);
     }
-    tauri::WebviewWindowBuilder::new(&app, "config", tauri::WebviewUrl::App("/config.html".into()))
-        .resizable(true)
-        .visible(true)
-        .transparent(false)
+    let _ = app;
+    tauri::WebviewUrl::App("config.html".into())
+}
+
+fn create_config_window(app: &tauri::AppHandle) {
+    let url = config_url(app);
+    if let Ok(win) = tauri::WebviewWindowBuilder::new(app, HUB_LABEL, url)
         .title("kyro — configuración")
-        .inner_size(500.0, 660.0)
+        .inner_size(520.0, 680.0)
+        .min_inner_size(420.0, 480.0)
+        .resizable(true)
+        .visible(false)
         .center()
         .build()
-        .map_err(|e| e.to_string())?;
+    {
+        let this = win.clone();
+        win.on_window_event(move |event| {
+            // cerrar = ocultar, NUNCA destruir — destruida no se puede reabrir
+            // sin revivir el bug de la ventana en blanco
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = this.hide();
+            }
+        });
+    }
+}
+
+#[tauri::command]
+fn show_config_window(app: tauri::AppHandle) -> Result<(), String> {
+    let win = app
+        .get_webview_window(HUB_LABEL)
+        .ok_or("hub no existe — debió crearse en el arranque")?;
+    win.show().map_err(|e| e.to_string())?;
+    win.set_focus().map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -84,8 +114,9 @@ fn daemon_auth() -> Result<DaemonAuth, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![daemon_auth, resize_island, open_config_window])
+        .invoke_handler(tauri::generate_handler![daemon_auth, resize_island, show_config_window])
         .setup(|app| {
+        create_config_window(&app.handle());
             // top-center horizontal — estilo Dynamic Island. La ventana flota
             // centrada arriba; el usuario puede arrastrarla desde la cabecera.
             use tauri::Manager;
@@ -106,3 +137,4 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error al correr kyro island");
 }
+

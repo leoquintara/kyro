@@ -558,7 +558,7 @@ if (isConfigWindow) {
 document.getElementById('nav-config')?.addEventListener('click', () => {
   if (isConfigWindow) return;
   import('@tauri-apps/api/core')
-    .then(({ invoke }) => invoke('open_config_window'))
+    .then(({ invoke }) => invoke('show_config_window'))
     .catch(() => showView('config')); // fuera de tauri (demo) — fallback inline
 });
 
