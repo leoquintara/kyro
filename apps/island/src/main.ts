@@ -71,6 +71,51 @@ const SNOOZE_OPTIONS: Array<{ label: string; ms: number }> = [
   { label: '4h', ms: 14_400_000 },
 ];
 
+// ---------- humores del guardian ----------
+// el personaje expresa QUE TIPO de trabajo fluye por la membrana — no solo
+// cuanto. lectura, escritura, analisis, accion critica: cada actividad tiene
+// su lenguaje corporal. la firma Mochi llevada a su consecuencia: la isla no
+// solo muestra bandejas, el guardian las habita.
+type GuardianMood = 'calma' | 'lectura' | 'analisis' | 'escritura' | 'accion';
+
+function deriveMood(visible: ActionableItem[]): GuardianMood {
+  const approvals = visible.filter(
+    (i): i is ApprovalItem => i.mode === 'approval' && i.state === 'pending',
+  );
+  if (approvals.length === 0) return 'calma';
+  const classes = approvals.map((a) => a.riskClass ?? 'read');
+  // external presente — algo quiere salir del perimetro: maxima alerta
+  if (classes.includes('external')) return 'accion';
+  // escritura destructiva o modificacion — concentracion de cirujano
+  if (classes.includes('irreversible') || classes.includes('reversible')) {
+    // rafaga grande del mismo trabajo — el agente analiza/procesa en volumen
+    return approvals.length >= 3 ? 'analisis' : 'escritura';
+  }
+  // solo lecturas — el guardian lee contigo, ritmo de escaneo
+  return approvals.length >= 3 ? 'analisis' : 'lectura';
+}
+
+let currentMood: GuardianMood = 'calma';
+function applyMood(mood: GuardianMood): void {
+  if (mood === currentMood) return;
+  currentMood = mood;
+  const avatar = document.getElementById('avatar');
+  if (!avatar) return;
+  avatar.classList.remove('mood-calma', 'mood-lectura', 'mood-analisis', 'mood-escritura', 'mood-accion');
+  avatar.classList.add('mood-' + mood);
+}
+
+// el parpadeo modula por humor: concentrado parpadea menos, alerta mas
+function moodBlinkFactor(): number {
+  switch (currentMood) {
+    case 'escritura': return 1.6;  // cirujano — no pestanea
+    case 'accion': return 0.55;    // alerta — parpadeo rapido y nervioso
+    case 'analisis': return 1.25;
+    case 'lectura': return 1.1;
+    default: return 1;
+  }
+}
+
 let render = function (items: ActionableItem[]): void {
   currentItems = items;
   const tray = document.getElementById('tray');
@@ -84,6 +129,7 @@ let render = function (items: ActionableItem[]): void {
   empty.style.display = visible.length === 0 ? 'block' : 'none';
   const island = document.getElementById('island');
   if (island) island.classList.toggle('compact', visible.length === 0);
+  applyMood(deriveMood(visible));
 
   // F4 — burst grouping: 2+ pendientes del mismo agente se agrupan bajo
   // un header de sesión con acciones de lote. La bandeja muestra propósitos.
@@ -557,7 +603,7 @@ evalMini = function (): void {
         }, 260);
       }
     }
-    setTimeout(blink, (2200 + Math.random() * 4300) * (avatarCfg.blinkRate || 1));
+    setTimeout(blink, (2200 + Math.random() * 4300) * (avatarCfg.blinkRate || 1) * moodBlinkFactor());
   }
   setTimeout(blink, 1500 + Math.random() * 2000);
 })();

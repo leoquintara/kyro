@@ -1451,3 +1451,49 @@ body.config-window input[type="color"]::-webkit-color-swatch {
   border-radius: 6px;
 }
 body.config-window .swatches { flex-wrap: wrap; }
+
+/* ---------- humores del guardian — lenguaje corporal por actividad ----------
+   pupilas animadas con transform: compone limpio con el seguimiento de cursor
+   (que vive en los grupos eye) y con los atributos rx/ry de personalizacion */
+
+/* lectura — escaneo horizontal sereno con pausas, como ojos sobre renglones */
+@keyframes scan-read {
+  0%, 12% { transform: translateX(-0.9px); }
+  38%, 55% { transform: translateX(0.9px); }
+  80%, 100% { transform: translateX(-0.9px); }
+}
+#avatar.mood-lectura .pupil {
+  animation: scan-read 3.4s ease-in-out infinite;
+}
+
+/* analisis — escaneo amplio y rapido: procesando volumen, cruzando datos */
+@keyframes scan-analyze {
+  0% { transform: translateX(-1.4px) scaleY(0.92); }
+  25% { transform: translateX(1.4px) scaleY(0.92); }
+  50% { transform: translateX(-0.7px) scaleY(0.92); }
+  75% { transform: translateX(1.1px) scaleY(0.92); }
+  100% { transform: translateX(-1.4px) scaleY(0.92); }
+}
+#avatar.mood-analisis .pupil {
+  animation: scan-analyze 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+/* escritura — mirada fija de cirujano: levemente entrecerrada, quieta */
+#avatar.mood-escritura .pupil {
+  transform: scaleY(0.82);
+}
+
+/* accion critica — algo quiere salir del perimetro: ojos muy abiertos,
+   micro-temblor de alerta. la vigilancia hecha cuerpo */
+@keyframes alert-tremor {
+  0%, 100% { transform: scaleY(1.22) translateX(0); }
+  30% { transform: scaleY(1.22) translateX(0.25px); }
+  60% { transform: scaleY(1.22) translateX(-0.25px); }
+}
+#avatar.mood-accion .pupil {
+  animation: alert-tremor 0.9s ease-in-out infinite;
+}
+/* el dormido no gasta ni un frame de humor tampoco — regla global */
+#island.dormant #avatar .pupil {
+  animation-play-state: paused;
+}

@@ -66,6 +66,7 @@ export function demoItems(): (ApprovalItem | NoticeItem)[] {
         body: 'Hola María, adjunto la propuesta revisada con los cambios que acordamos…',
       },
       { to: 'para', subject: 'asunto', body: 'cuerpo' },
+      { riskClass: 'external' },
     ),
     approval(
       'demo-cal-02',
@@ -79,6 +80,7 @@ export function demoItems(): (ApprovalItem | NoticeItem)[] {
       { summary: 'evento', start: 'cuándo', attendees: 'invitados' },
       {
         holdReason: 'irreversible — destructiveHint del servidor; la política exige juicio humano',
+        riskClass: 'irreversible',
       },
     ),
     approval(
@@ -90,6 +92,7 @@ export function demoItems(): (ApprovalItem | NoticeItem)[] {
         title: 'Decisiones del diseño de la isla',
       },
       { parent: 'en', title: 'título' },
+      { riskClass: 'reversible' },
     ),
     {
       v: 1,
