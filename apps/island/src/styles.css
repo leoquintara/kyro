@@ -1677,3 +1677,16 @@ body.config-window .cfg-row.toggle-row {
   padding: var(--glow-room, 10px);
   box-sizing: border-box;
 }
+
+/* centrado del modo minimo — el padding asimetrico del brand mas el aire
+   del glow descentraban al guardian; en minimo el avatar es el centro */
+#island.minimized {
+  align-items: center;
+}
+#island.minimized #brand {
+  padding-left: 5px;
+  padding-right: 5px;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+}
