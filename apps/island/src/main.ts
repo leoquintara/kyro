@@ -92,7 +92,14 @@ function deriveMood(visible: ActionableItem[]): GuardianMood {
     return approvals.length >= 3 ? 'analisis' : 'escritura';
   }
   // solo lecturas — el guardian lee contigo, ritmo de escaneo
-  return approvals.length >= 3 ? 'analisis' : 'lectura';
+  const mood = approvals.length >= 3 ? 'analisis' : 'lectura';
+  // estados mentales por composicion: mucho volumen = pensando profundo;
+  // clases ausentes (sin clasificar) = duda — lo incierto lo inhabilita
+  if (!currentEmotion) {
+    if (approvals.length >= 4) setEmotion('pensando', 4000);
+    else if (approvals.some((a) => !a.riskClass)) setEmotion('duda', 4000);
+  }
+  return mood;
 }
 
 let currentMood: GuardianMood = 'calma';
@@ -114,6 +121,47 @@ function moodBlinkFactor(): number {
     case 'lectura': return 1.1;
     default: return 1;
   }
+}
+
+
+// ---------- emociones del guardian ----------
+// modelo circumplex (russell): emocion = valencia x activacion. el sistema
+// de humores expresa ACTIVIDAD; las emociones expresan la RELACION del
+// guardian con lo que ocurre — apruebas mucho y se entusiasma, deniegas
+// seguido y se frustra, lo incierto lo pone en duda. decaen solas: la
+// emocion es un estado, no un rasgo — vuelve a la base en segundos.
+type GuardianEmotion = 'entusiasmo' | 'frustracion' | 'enojo' | 'pensando' | 'duda' | null;
+let currentEmotion: GuardianEmotion = null;
+let emoTimer = 0;
+let recentDenials = 0;
+let lastDenyAt = 0;
+
+function setEmotion(emo: GuardianEmotion, ttlMs = 3500): void {
+  const avatar = document.getElementById('avatar');
+  if (!avatar) return;
+  avatar.classList.remove('emo-entusiasmo', 'emo-frustracion', 'emo-enojo', 'emo-pensando', 'emo-duda');
+  currentEmotion = emo;
+  if (emo) avatar.classList.add('emo-' + emo);
+  if (emoTimer) clearTimeout(emoTimer);
+  if (emo) {
+    emoTimer = window.setTimeout(() => {
+      avatar.classList.remove('emo-entusiasmo', 'emo-frustracion', 'emo-enojo', 'emo-pensando', 'emo-duda');
+      currentEmotion = null;
+    }, ttlMs);
+  }
+}
+
+// hooks emocionales en las decisiones — aprobar alegra, denegar frustra,
+// denegar seguido ENOJA (el guardian quiere resolver, no archivar)
+function emoteOnApprove(): void {
+  setEmotion('entusiasmo', 2600);
+}
+function emoteOnDeny(): void {
+  const now = Date.now();
+  recentDenials = now - lastDenyAt < 30000 ? recentDenials + 1 : 1;
+  lastDenyAt = now;
+  if (recentDenials >= 3) setEmotion('enojo', 5000);
+  else setEmotion('frustracion', 3800);
 }
 
 let render = function (items: ActionableItem[]): void {
@@ -168,12 +216,12 @@ function renderGroup(tray: HTMLElement, agent: string, group: ApprovalItem[]): v
   batchApprove.title =
     'Decisión en lote — cada item se verifica individualmente (exactly-once por item)';
   batchApprove.onclick = () => {
-    for (const item of group) void decide.approve(item.id);
+    for (const item of group) void decide.approve(item.id); emoteOnApprove();
   };
   const batchDeny = el('button', 'deny xs', 'Denegar') as HTMLButtonElement;
   batchDeny.onclick = () => {
     const note = window.prompt('¿Por qué no? (llega al agente — opcional)') ?? '';
-    for (const item of group) void decide.deny(item.id, note || undefined);
+    for (const item of group) void decide.deny(item.id, note || undefined); emoteOnDeny();
   };
   head.appendChild(batchApprove);
   head.appendChild(batchDeny);
