@@ -12,3 +12,6 @@ target/
 !.yarn/sdks
 !.yarn/versions
 .pnp.*
+apps/daemon/kyro.config.json
+apps/island/src-tauri/gen/
+apps/island/src-tauri/target/
