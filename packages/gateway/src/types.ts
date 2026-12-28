@@ -98,6 +98,7 @@ export type ResolveOutcome =
   | { status: 'failed'; itemId: string; message: string }
   | { status: 'acknowledged'; itemId: string }
   | { status: 'dismissed'; itemId: string }
+  | { status: 'snoozed'; itemId: string }
   | { status: 'already_resolved'; itemId: string; state: string }
   | { status: 'expired'; itemId: string }
   | { status: 'fingerprint_mismatch'; itemId: string }
@@ -127,7 +128,10 @@ export interface AuditEntry {
     | 'grant_registered'
     | 'grant_denied_external'
     | 'brake_engaged'
-    | 'brake_released';
+    | 'brake_released'
+    | 'snoozed'
+    | 'woke'
+    | 'evicted';
   /// metadata adicional — jamás contenido de payload. En executed_edited:
   /// fingerprints de original y editado + keys mutadas.
   detail?: string | undefined;
@@ -162,7 +166,9 @@ export interface GatewayConfig {
   /// Reloj inyectable — los tests controlan el tiempo.
   now?: () => number;
   idGen?: () => string;
-  audit?: AuditSink;
+  audit?: AuditSink;  /// P1 — máximo de items terminales retenidos en memoria antes de evicción
+  /// en sweep. Default 200 si ausente.
+  terminalCap?: number;
 }
 
 export const DEFAULT_TTL_MS: Record<'irreversible' | 'external', number> = {

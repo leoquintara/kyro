@@ -15,7 +15,9 @@ import type { ActionableItem, ApprovalItem, ApprovalState, NoticeState } from '@
 const TERMINAL: readonly ApprovalState[] = ['executed', 'denied', 'expired', 'cancelled', 'failed'];
 
 const TRANSITIONS: Record<ApprovalState, readonly ApprovalState[]> = {
-  pending: ['approved', 'denied', 'expired', 'cancelled'],
+  pending: ['approved', 'denied', 'expired', 'cancelled', 'snoozed'],
+  // snoozed puede despertar a pending — o resolverse/expirar dormido
+  snoozed: ['pending', 'denied', 'expired', 'cancelled'],
   approved: ['executing'],
   executing: ['executed', 'failed'],
   executed: [],
@@ -69,6 +71,29 @@ export class ItemStore {
 
   isTerminal(state: ApprovalState): boolean {
     return TERMINAL.includes(state);
+  }
+
+  /// P1 — items en estado terminal, más viejos primero. Los usa el sweep
+  /// de evicción: la memoria de la bandeja es acotada por diseño.
+  terminalItemsOldestFirst(): ApprovalItem[] {
+    const out: ApprovalItem[] = [];
+    for (const item of this.items.values()) {
+      if (item.mode === 'approval' && TERMINAL.includes(item.state)) out.push(item);
+    }
+    return out.sort((a, b) => a.createdAt - b.createdAt);
+  }
+
+  /// Todos los snoozed — el sweep decide expirarlos o despertarlos (F3)
+  snoozedItems(): ApprovalItem[] {
+    const out: ApprovalItem[] = [];
+    for (const item of this.items.values()) {
+      if (item.mode === 'approval' && item.state === 'snoozed') out.push(item);
+    }
+    return out;
+  }
+
+  remove(id: string): boolean {
+    return this.items.delete(id);
   }
 
   /// Transición atómica de approval: solo aplica `mutate` si el estado actual

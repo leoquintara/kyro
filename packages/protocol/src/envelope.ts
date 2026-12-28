@@ -35,7 +35,8 @@ export interface ToolCallPayload {
 /// 'cancelled': el agente retiró la acción antes de resolución.
 /// 'failed': aprobado pero la ejecución upstream falló.
 export type ApprovalState =
-  'pending' | 'approved' | 'executing' | 'executed' | 'denied' | 'expired' | 'cancelled' | 'failed';
+  'pending' | 'approved' | 'executing' | 'executed' | 'denied' | 'expired' | 'cancelled' | 'failed'
+  | 'snoozed';
 
 /// NoticeItem: active → acknowledged / dismissed / expired (terminales)
 export type NoticeState = 'active' | 'acknowledged' | 'dismissed' | 'expired';
@@ -85,7 +86,9 @@ export interface ApprovalItem extends ItemBase {
   fingerprint: string;
   /// clase de riesgo decidida al interceptar — aditivo v1. La usa el engine
   /// para verificar que un grant jamás cubre 'external' (floor del manifiesto).
-  riskClass?: 'read' | 'reversible' | 'irreversible' | 'external'; // sha256 hex del canonical JSON del payload
+  riskClass?: 'read' | 'reversible' | 'irreversible' | 'external';
+  /// F3 — si está snoozed, cuándo despierta de vuelta a pending
+  wakeAt?: number; // sha256 hex del canonical JSON del payload
   holdReason?: string; // por qué la política lo retuvo — legible para humanos
   state: ApprovalState;
   resolution?: Resolution;
@@ -130,6 +133,14 @@ export type DecisionMessage =
       durationMs: number;
     }
   | { v: 1; type: 'deny'; id: string; note?: string }
+  | {
+      v: 1;
+      type: 'snooze';
+      id: string;
+      /// F3 — posponer: el item desaparece de la bandeja y vuelve a pending
+      /// tras durationMs. Gestión de atención: no es ni sí ni no, es "ahora no".
+      durationMs: number;
+    }
   | { v: 1; type: 'ack'; id: string } // reconocer notice
   | { v: 1; type: 'dismiss'; id: string }; // descartar notice
 
@@ -155,6 +166,7 @@ const APPROVAL_STATES: readonly string[] = [
   'expired',
   'cancelled',
   'failed',
+  'snoozed',
 ];
 
 const NOTICE_STATES: readonly string[] = ['active', 'acknowledged', 'dismissed', 'expired'];
@@ -281,6 +293,7 @@ export function parseActionableItem(raw: unknown): ActionableItem | null {
     ) {
       item.riskClass = raw.riskClass as 'read' | 'reversible' | 'irreversible' | 'external';
     }
+    if (typeof raw.wakeAt === 'number' && Number.isFinite(raw.wakeAt)) item.wakeAt = raw.wakeAt;
     return item;
   }
 
@@ -331,6 +344,12 @@ export function parseDecisionMessage(raw: unknown): DecisionMessage | null {
       const m: DecisionMessage = { v: 1, type: 'deny', id: raw.id };
       if (raw.note !== undefined) (m as { note?: string }).note = raw.note;
       return m;
+    }
+    case 'snooze': {
+      if (typeof raw.durationMs !== 'number' || !Number.isFinite(raw.durationMs)) return null;
+      // acotado: 1min a 7 días — posponer no es olvidar
+      if (raw.durationMs < 60_000 || raw.durationMs > 604_800_000) return null;
+      return { v: 1, type: 'snooze', id: raw.id, durationMs: raw.durationMs };
     }
     case 'ack':
       return { v: 1, type: 'ack', id: raw.id };

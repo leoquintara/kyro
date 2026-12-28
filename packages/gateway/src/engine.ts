@@ -39,6 +39,23 @@ export class GatewayEngine {
   private readonly grants = new Map<string, number>();
   /// F15 — emergency brake: side-effects (reversible+) se retienen todos.
   private brake = false;
+  /// F10 — overlay de reglas creadas en caliente (desde la isla). Prevalece
+  /// sobre el manifiesto estático: es la palabra MÁS reciente del usuario.
+  private readonly manifestOverlay = new Map<string, 'read' | 'reversible' | 'irreversible' | 'external'>();
+  /// F13 — última actividad por agente, para presencia en superficies
+  private readonly agentActivity = new Map<string, number>();
+  /// F19 — contadores de la membrana misma
+  private readonly counters = {
+    intercepted: 0,
+    passed: 0,
+    held: 0,
+    executed: 0,
+    denied: 0,
+    expired: 0,
+    mismatches: 0,
+    grantExecutions: 0,
+    snoozed: 0,
+  };
 
   constructor(private readonly config: GatewayConfig) {
     this.now = config.now ?? (() => Date.now());
@@ -80,6 +97,16 @@ export class GatewayEngine {
     }
   }
 
+  private async broadcastRemove(id: string): Promise<void> {
+    for (const channel of this.config.channels) {
+      try {
+        await channel.publish({ v: 1, type: 'remove', id });
+      } catch {
+        // un canal caído no detiene la evicción — mismo principio que broadcast
+      }
+    }
+  }
+
   private record(entry: Omit<AuditEntry, 'at'>): void {
     this.audit.record({ at: this.now(), ...entry });
   }
@@ -99,12 +126,34 @@ export class GatewayEngine {
     const upstream = this.config.upstreams.get(server);
     if (!upstream) return { status: 'unknown_tool', tool: namespacedTool };
 
+    this.agentActivity.set(agent, this.now()); // F13 presencia
+    this.counters.intercepted++;
+
+    // F10 — manifiesto efectivo: overlay caliente sobre estático
+    const effectiveManifest =
+      this.manifestOverlay.size === 0
+        ? this.config.manifest
+        : { ...this.config.manifest, ...Object.fromEntries(this.manifestOverlay) };
+
     const { classification, policyError } = await classify(
-      this.config.manifest,
+      effectiveManifest,
       this.config.policy,
       { agent, server, tool, arguments: args },
       annotations,
     );
+
+    // floor external — invariante de membrana: una tool que el servidor declara
+    // openWorldHint NO puede pasar directo ni por manifiesto ni por overlay.
+    // El manifiesto decide ENTRE holds (irreversible/external), jamás convierte
+    // una acción-con-mundo en passthrough.
+    if (
+      annotations?.openWorldHint === true &&
+      SEVERITY[classification.class] <= SEVERITY.reversible
+    ) {
+      classification.class = 'external';
+      classification.reason =
+        'el servidor declara efectos en el mundo (openWorldHint) — siempre requiere juicio humano';
+    }
     this.record({
       event: policyError ? 'policy_error' : 'intercepted',
       agent,
@@ -130,6 +179,7 @@ export class GatewayEngine {
       if (this.now() < grantExp) {
         try {
           const result = await upstream.callTool(tool, args);
+          this.counters.grantExecutions++;
           this.record({ event: 'grant_executed', agent, server, tool, detail: grantKey });
           await this.emitPostExecutionNotice(agent, server, tool);
           return { status: 'executed', result };
@@ -144,6 +194,7 @@ export class GatewayEngine {
       // pass-through — reads y reversibles no se retienen jamás
       try {
         const result = await upstream.callTool(tool, args);
+        this.counters.passed++;
         this.record({ event: 'passed', agent, server, tool });
         if (classification.class === 'reversible') {
           await this.emitPostExecutionNotice(agent, server, tool);
@@ -188,6 +239,7 @@ export class GatewayEngine {
       item.holdReason = '🚨 emergency brake — toda acción retenida hasta release';
     } else if (classification.reason !== undefined) item.holdReason = classification.reason;
     this.store.add(item);
+    this.counters.held++;
     this.record({ event: 'held', itemId: item.id, agent, server, tool });
     await this.broadcast(item);
     return { status: 'pending_approval', itemId: item.id, expiresAt };
@@ -262,6 +314,7 @@ export class GatewayEngine {
         resolution,
       }));
       if (!denied) return { status: 'already_resolved', itemId: item.id, state: item.state };
+      this.counters.denied++;
       this.record({
         event: 'denied',
         itemId: item.id,
@@ -272,8 +325,24 @@ export class GatewayEngine {
       return { status: 'denied', itemId: item.id };
     }
 
+    // F3 — snooze: dormir el item, despierta solo vía sweep. No es resolución:
+    // el item vuelve a pending — la decisión real queda pendiente para después.
+    if (decision.type === 'snooze') {
+      const wakeAt = this.now() + decision.durationMs;
+      const snoozed = this.store.transitionApproval(item.id, 'snoozed', (it) => ({
+        ...it,
+        state: 'snoozed',
+        wakeAt,
+      }));
+      if (!snoozed) return { status: 'already_resolved', itemId: item.id, state: item.state };
+      this.counters.snoozed++;
+      this.record({ event: 'snoozed', itemId: item.id, channel: attestation.channel, detail: `wakeAt en ${Math.round(decision.durationMs / 60000)}min` });
+      await this.broadcast(snoozed);
+      return { status: 'snoozed', itemId: item.id };
+    }
+
     if (decision.type !== 'approve' && decision.type !== 'grant') {
-      return { status: 'invalid', reason: 'approval solo admite approve/deny/grant' };
+      return { status: 'invalid', reason: 'approval solo admite approve/deny/grant/snooze' };
     }
 
     // F1 — grant jamás cubre external: el manifiesto es floor. Sin riskClass
@@ -296,6 +365,7 @@ export class GatewayEngine {
     // anti-TOCTOU: el echo debe coincidir con lo retenido — si no, la aprobación
     // es inválida pero el item sigue pending: el humano puede revisar de nuevo
     if (decision.fingerprint !== item.fingerprint) {
+      this.counters.mismatches++;
       this.record({
         event: 'fingerprint_mismatch',
         itemId: item.id,
@@ -345,6 +415,7 @@ export class GatewayEngine {
         state: 'executed',
       }));
       if (done) {
+        this.counters.executed++;
         if (editedArgs !== undefined) {
           // audit del edit: fingerprints de ambos + keys mutadas — jamás valores
           const mutatedKeys = Object.keys(editedArgs).filter(
@@ -407,6 +478,34 @@ export class GatewayEngine {
     return this.brake;
   }
 
+  /// F10 — registrar regla de manifiesto en caliente. El floor external NO se
+  /// verifica aquí (no sabemos las anotaciones hasta el intercept) — se enforcea
+  /// en la clasificación, siempre. Devuelve la regla creada para persistencia.
+  addManifestRule(
+    pattern: string,
+    cls: 'read' | 'reversible' | 'irreversible' | 'external',
+  ): { pattern: string; class: string } {
+    this.manifestOverlay.set(pattern, cls);
+    this.record({ event: 'intercepted', detail: `rule added: ${pattern} → ${cls}` });
+    return { pattern, class: cls };
+  }
+
+  manifestRules(): Array<{ pattern: string; class: string }> {
+    return [...this.manifestOverlay.entries()].map(([pattern, cls]) => ({ pattern, class: cls }));
+  }
+
+  /// F13 — presencia de agentes: última actividad vista por la membrana
+  listAgents(): Array<{ agent: string; lastSeen: number }> {
+    return [...this.agentActivity.entries()]
+      .map(([agent, lastSeen]) => ({ agent, lastSeen }))
+      .sort((a, b) => b.lastSeen - a.lastSeen);
+  }
+
+  /// F19 — métricas de la membrana misma
+  metrics(): Record<string, number> {
+    return { ...this.counters };
+  }
+
   /// grants activos — para superficies y diagnóstico (sin secretos)
   listGrants(): Array<{ key: string; expiresAt: number }> {
     const now = this.now();
@@ -435,10 +534,54 @@ export class GatewayEngine {
         resolution: timeoutResolution(this.now()),
       }));
       if (expired) {
+        this.counters.expired++;
         this.record({ event: 'expired', itemId: item.id });
         await this.broadcast(expired);
       }
     }
+
+    // F3 — snoozed: el anti-rancio NO se congela dormido. Todo snoozed cuya
+    // ventana expiró muere expired (aunque le falte para despertar); los que
+    // están vivos y les llegó wakeAt despiertan a pending.
+    for (const item of this.store.snoozedItems()) {
+      if (item.expiresAt !== undefined && this.now() > item.expiresAt) {
+        const expired = this.store.transitionApproval(item.id, 'expired', (it) => ({
+          ...it,
+          state: 'expired',
+          resolution: timeoutResolution(this.now()),
+        }));
+        if (expired) {
+          this.counters.expired++;
+          this.record({ event: 'expired', itemId: item.id, detail: 'expiró dormido' });
+          await this.broadcast(expired);
+        }
+        continue;
+      }
+      if (item.wakeAt === undefined || this.now() < item.wakeAt) continue; // aún duerme
+      const woke = this.store.transitionApproval(item.id, 'pending', (it) => {
+        const next = { ...it, state: 'pending' as const };
+        delete next.wakeAt;
+        return next;
+      });
+      if (woke) {
+        this.record({ event: 'woke', itemId: item.id });
+        await this.broadcast(woke);
+      }
+    }
+
+    // P1 — evicción de terminales: la bandeja es memoria acotada. Conservamos
+    // los últimos terminalCap; el resto sale con remove broadcasteado — las
+    // superficies y la persistencia se enteran por el bus, como debe ser.
+    const cap = this.config.terminalCap ?? 200;
+    const terminals = this.store.terminalItemsOldestFirst();
+    const toEvict = terminals.slice(0, Math.max(0, terminals.length - cap));
+    for (const item of toEvict) {
+      if (this.store.remove(item.id)) {
+        this.record({ event: 'evicted', itemId: item.id, detail: `cap ${cap}` });
+        await this.broadcastRemove(item.id);
+      }
+    }
+
     return expirables.length;
   }
 
