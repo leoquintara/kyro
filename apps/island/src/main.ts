@@ -374,6 +374,7 @@ async function boot(): Promise<void> {
     return;
   }
   const { invoke } = await import('@tauri-apps/api/core');
+  tauriInvoke = invoke as InvokeFn;
   const { port, token } = await invoke<{ port: number; token: string }>('daemon_auth');
   const client = new IslandClient({
     baseUrl: `http://127.0.0.1:${port}`,
@@ -430,6 +431,7 @@ const origRender = render;
 render = function (items: ActionableItem[]): void {
   origRender(items);
   evalMini();
+  scheduleSync();
 };
 
 const islandEl = document.getElementById('island');
@@ -451,6 +453,38 @@ document.getElementById('mini-btn')?.addEventListener('click', () => {
   }
   evalMini();
 });
+
+// ---------- window = contenido ----------
+// la ventana transparente es un rectángulo que captura clicks aunque el
+// contenido visual sea una pill chica — la capa invisible bloqueaba todo
+// lo que había debajo. La cura real: la ventana OS ES del tamaño visible.
+type InvokeFn = (cmd: string, args: Record<string, unknown>) => Promise<unknown>;
+let tauriInvoke: InvokeFn | null = null;
+let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function syncWindowSize(): void {
+  if (!tauriInvoke) return;
+  const island = document.getElementById('island');
+  if (!island) return;
+  // margen para el glow/sombra — sin él el drop-shadow queda cortado
+  const w = Math.ceil(island.offsetWidth) + 24;
+  const h = Math.ceil(island.offsetHeight) + 24;
+  void tauriInvoke('resize_island', { width: w, height: h }).catch(() => undefined);
+}
+
+function scheduleSync(): void {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  syncWindowSize(); // pasada inmediata — aproximada durante la transición
+  // pasada final post-transición (las curvas spring duran ~550ms)
+  resizeTimer = setTimeout(syncWindowSize, 620);
+}
+
+// enganchar en los puntos de cambio de tamaño: render y mini
+const origEvalMini = evalMini;
+evalMini = function (): void {
+  origEvalMini();
+  scheduleSync();
+};
 
 // ---------- vida del avatar ----------
 // respiración idle, parpadeo orgánico (intervalo irregular — el parpadeo

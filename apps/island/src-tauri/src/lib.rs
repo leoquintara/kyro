@@ -22,6 +22,31 @@ fn data_dir() -> std::path::PathBuf {
     std::path::PathBuf::from(home).join(".kyro")
 }
 
+/// Redimensionar la ventana al tamaño del contenido — la capa invisible de
+/// una ventana transparente captura clicks aunque el contenido visual sea
+/// una pill pequeña. La única cura real: la ventana OS ES del tamaño de lo
+/// visible. Re-centra horizontal manteniendo y fija (top-center estilo isla).
+#[tauri::command]
+fn resize_island(window: tauri::WebviewWindow, width: u32, height: u32) -> Result<(), String> {
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let phys_w = (width as f64 * scale) as i32;
+    let phys_h = (height as f64 * scale) as i32;
+    if let Ok(Some(monitor)) = window.primary_monitor() {
+        let screen_w = monitor.size().width as i32;
+        let x = (screen_w - phys_w) / 2;
+        window
+            .set_size(tauri::PhysicalSize {
+                width: phys_w.max(1) as u32,
+                height: phys_h.max(1) as u32,
+            })
+            .map_err(|e| e.to_string())?;
+        window
+            .set_position(tauri::PhysicalPosition { x, y: 12 })
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn daemon_auth() -> Result<DaemonAuth, String> {
     let dir = data_dir();
@@ -39,7 +64,7 @@ fn daemon_auth() -> Result<DaemonAuth, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![daemon_auth])
+        .invoke_handler(tauri::generate_handler![daemon_auth, resize_island])
         .setup(|app| {
             // top-center horizontal — estilo Dynamic Island. La ventana flota
             // centrada arriba; el usuario puede arrastrarla desde la cabecera.
