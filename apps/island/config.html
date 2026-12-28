@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kyro</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="island">
+      <!-- barra superior de accesos — estilo twocode: iconos, no palabras -->
+      <div id="topbar" data-tauri-drag-region>
+        <button class="access active" id="nav-tray" title="Bandeja — lo pendiente de tu juicio">
+          <svg viewBox="0 0 24 24" stroke-width="1.5" fill="none"><path d="M2 8L11.7317 3.13416C11.9006 3.04971 12.0994 3.0497 12.2683 3.13416L22 8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 11V19C20 20.1046 19.1046 21 18 21H6C4.89543 21 4 20.1046 4 19V11" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="access" id="brake-btn" title="Emergency brake — retiene toda acción">
+          <svg viewBox="0 0 24 24" stroke-width="1.5" fill="none"><path d="M12 16V14V12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 9V8.5V8" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.5"/><path d="M3.9532 4.5C2.12105 6.46488 1 9.10152 1 12C1 14.8985 2.12105 17.5351 3.9532 19.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M20.0469 4.5C21.879 6.46488 23.0001 9.10152 23.0001 12C23.0001 14.8985 21.879 17.5351 20.0469 19.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="access" id="mini-btn" title="Minimizado automático — colapsa a ojos flotantes cuando no hay nada pendiente">
+          <svg viewBox="0 0 24 24" stroke-width="1.5" fill="none"><path d="M3 13C6.6 5 17.4 5 21 13" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 17C10.3431 17 9 15.6569 9 14C9 12.3431 10.3431 11 12 11C13.6569 11 15 12.3431 15 14C15 15.6569 13.6569 17 12 17Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="access" id="nav-config" title="Configuración — personaliza al guardián">
+          <svg viewBox="0 0 24 24" stroke-width="1.5" fill="none"><path d="M12 15C13.6569 15 15 13.6569 15 12C15 10.3431 13.6569 9 12 9C10.3431 9 9 10.3431 9 12C9 13.6569 10.3431 15 12 15Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.6224 10.3954L18.5247 7.7448L20 6L18 4L16.2647 5.48295L13.5578 4.36974L12.9353 2H10.981L10.3491 4.40113L7.70441 5.51596L6 4L4 6L5.45337 7.78885L4.3725 10.4463L2 11V13L4.40111 13.6555L5.51575 16.2997L4 18L6 20L7.79116 18.5403L10.397 19.6123L11 22H13L13.6045 19.6132L16.2551 18.5155C16.6969 18.8313 18 20 18 20L20 18L18.5159 16.2494L19.6139 13.598L21.9999 12.9772L22 11L19.6224 10.3954Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <span class="spacer" data-tauri-drag-region></span>
+        <span id="presence"></span>
+        <span id="conn-dot" class="idle"></span>
+      </div>
+
+      <!-- el guardián — protagonista centrado, siempre presente en el widget activo -->
+      <div id="stage" data-tauri-drag-region>
+        <svg id="avatar" viewBox="0 0 32 32" aria-label="kyro">
+          <defs>
+            <radialGradient id="skin" cx="0.38" cy="0.3" r="1">
+              <stop id="skin-hi" offset="0" stop-color="#232c3e" />
+              <stop id="skin-lo" offset="1" stop-color="#141b29" />
+            </radialGradient>
+          </defs>
+          <g id="avatar-body">
+            <rect class="skin" x="4.4" y="4.2" width="23.2" height="24.4" rx="7.4" fill="url(#skin)" />
+            <g id="eye-l" class="eye">
+              <circle class="pupil" cx="11.6" cy="15" r="2.5" fill="#f4f7fb" />
+            </g>
+            <g id="eye-r" class="eye">
+              <circle class="pupil" cx="20.4" cy="15" r="2.5" fill="#f4f7fb" />
+            </g>
+          </g>
+        </svg>
+        <div id="conn-status"></div>
+      </div>
+
+      <!-- vista bandeja -->
+      <div id="view-tray">
+        <div id="tray"></div>
+        <div id="empty">nada pendiente — los agentes contienen su ímpetu</div>
+      </div>
+
+      <!-- vista configuración — personalización del guardián -->
+      <div id="view-config" hidden>
+        <div class="cfg-title">el guardián</div>
+        <div class="cfg-row">
+          <label>cuerpo</label>
+          <div class="swatches" id="cfg-body">
+            <button class="swatch" data-hi="#232c3e" data-lo="#141b29" style="background:#1a2334" title="noche"></button>
+            <button class="swatch" data-hi="#f8f1e5" data-lo="#ecdfc9" style="background:#f2e7d3" title="crema"></button>
+            <button class="swatch" data-hi="#3a3f52" data-lo="#262b3a" style="background:#30364a" title="grafito"></button>
+            <button class="swatch" data-hi="#2d3f35" data-lo="#1a2921" style="background:#233428" title="musgo"></button>
+            <button class="swatch" data-hi="#3d2d4e" data-lo="#251a33" style="background:#31233f" title="violeta"></button>
+          </div>
+        </div>
+        <div class="cfg-row">
+          <label>ojos</label>
+          <div class="swatches" id="cfg-eyes">
+            <button class="swatch" data-color="#f4f7fb" style="background:#f4f7fb" title="blanco"></button>
+            <button class="swatch" data-color="#45f5e8" style="background:#45f5e8" title="cyan"></button>
+            <button class="swatch" data-color="#ffd98a" style="background:#ffd98a" title="ámbar"></button>
+            <button class="swatch" data-color="#8ab4ff" style="background:#8ab4ff" title="cielo"></button>
+          </div>
+        </div>
+        <div class="cfg-row">
+          <label>tamaño de ojos</label>
+          <input type="range" id="cfg-eye-size" min="1.5" max="4" step="0.1" value="2.5" />
+        </div>
+        <div class="cfg-row">
+          <label>separación</label>
+          <input type="range" id="cfg-eye-gap" min="6" max="12" step="0.2" value="8.8" />
+        </div>
+        <div class="cfg-row">
+          <label>forma del cuerpo</label>
+          <input type="range" id="cfg-roundness" min="4" max="12" step="0.2" value="7.4" />
+        </div>
+        <div class="cfg-row">
+          <label>vidrio</label>
+          <input type="range" id="cfg-glass" min="0.1" max="0.85" step="0.01" value="0.34" />
+        </div>
+        <div class="cfg-hint">se guarda solo — el guardián es tuyo</div>
+      </div>
+    </div>
+    <script type="module" src="/src/config.ts"></script>
+  </body>
+</html>

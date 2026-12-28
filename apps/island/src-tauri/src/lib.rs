@@ -34,7 +34,10 @@ fn open_config_window(app: tauri::AppHandle) -> Result<(), String> {
         win.set_focus().map_err(|e| e.to_string())?;
         return Ok(());
     }
-    tauri::WebviewWindowBuilder::new(&app, "config", tauri::WebviewUrl::App("/?config".into()))
+    tauri::WebviewWindowBuilder::new(&app, "config", tauri::WebviewUrl::App("/config.html".into()))
+        .resizable(true)
+        .visible(true)
+        .transparent(false)
         .title("kyro — configuración")
         .inner_size(500.0, 660.0)
         .center()

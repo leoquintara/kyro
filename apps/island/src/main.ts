@@ -548,7 +548,9 @@ document.getElementById('nav-tray')?.addEventListener('click', () => showView('t
 
 // la configuracion es una VENTANA NATIVA separada — la isla es para juzgar,
 // no para administrar. el modo ?config renderiza solo el panel en la ventana nueva
-const isConfigWindow = new URLSearchParams(window.location.search).has('config');
+const isConfigWindow =
+  new URLSearchParams(window.location.search).has('config') ||
+  document.body.classList.contains('config-window');
 if (isConfigWindow) {
   document.body.classList.add('config-window');
   document.getElementById('view-config')?.removeAttribute('hidden');
