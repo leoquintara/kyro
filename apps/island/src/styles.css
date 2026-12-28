@@ -49,9 +49,6 @@ body {
   -webkit-backdrop-filter: blur(26px) saturate(1.3);
   border: 1px solid var(--edge);
   border-radius: var(--radius-xl);
-  box-shadow:
-    0 24px 60px -18px rgba(0, 0, 0, 0.75),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07);
   padding: 12px 14px;
   animation: island-in 0.45s cubic-bezier(0.22, 1.2, 0.36, 1);
 }
@@ -873,3 +870,12 @@ button:active { transform: scale(0.94) !important; }
 /* ---------- simpleza radical — sin glows: la vida viene del movimiento ---------- */
 #avatar .pupil { filter: none; }
 #avatar #mouth { filter: none; }
+
+/* ---------- vidrio real: blur, no sombra ----------
+   la sombra se cortaba en el borde OS de la ventana (= contenido) — fuera.
+   el vidrio se lee por el blur del backdrop, no por sombras proyectadas */
+#island {
+  box-shadow: none;
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+}
