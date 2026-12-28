@@ -452,6 +452,46 @@ document.getElementById('mini-btn')?.addEventListener('click', () => {
   evalMini();
 });
 
+// ---------- vida del avatar ----------
+// respiración idle, parpadeo orgánico (intervalo irregular — el parpadeo
+// metronómico delata lo mecánico), pupilas que siguen el cursor por la
+// pantalla. La firma Mochi: el personaje ES la interfaz.
+(function avatarLife(): void {
+  const pupils = document.querySelectorAll<SVGCircleElement>('#avatar .pupil');
+  const eyes = document.querySelectorAll<SVGGElement>('#avatar .eye');
+  if (!pupils.length) return;
+
+  // pupilas siguen el cursor — movimiento acotado ±1.3px dentro de la esfera
+  const homes = Array.from(pupils).map((p) => ({
+    x: parseFloat(p.getAttribute('cx') ?? '0'),
+    y: parseFloat(p.getAttribute('cy') ?? '0'),
+  }));
+  document.addEventListener('mousemove', (e) => {
+    const cx = window.innerWidth / 2;
+    const cy = 40; // la isla vive arriba
+    const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2)));
+    const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 500));
+    pupils.forEach((p, i) => {
+      p.setAttribute('cx', String(homes[i]!.x + dx * 1.3));
+      p.setAttribute('cy', String(homes[i]!.y + dy * 1.1));
+    });
+  });
+
+  // parpadeo orgánico — 2.2 a 6.5s entre parpadeos, doble parpadeo ocasional
+  function blink(): void {
+    eyes.forEach((e) => e.classList.add('blink'));
+    setTimeout(() => eyes.forEach((e) => e.classList.remove('blink')), 140);
+    if (Math.random() < 0.18) {
+      setTimeout(() => {
+        eyes.forEach((e) => e.classList.add('blink'));
+        setTimeout(() => eyes.forEach((e) => e.classList.remove('blink')), 140);
+      }, 260);
+    }
+    setTimeout(blink, 2200 + Math.random() * 4300);
+  }
+  setTimeout(blink, 1500 + Math.random() * 2000);
+})();
+
 // F15 — wiring del freno: una sola vez, independiente del render
 document.getElementById('brake-btn')?.addEventListener('click', () => {
   const next = !braking;

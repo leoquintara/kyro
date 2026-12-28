@@ -719,3 +719,97 @@ button.xs {
 #island.minimized .spacer { display: none; }
 #island.minimized #brake-btn,
 #island.minimized #mini-btn { display: none; }
+
+/* ---------- vida del avatar ---------- */
+@keyframes breathe {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.045, 0.965) translateY(0.4px); }
+}
+#avatar {
+  overflow: visible;
+  animation: breathe 3.8s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+/* parpadeo — squash vertical rápido de los ojos */
+#avatar .eye {
+  transform-origin: center;
+  transform-box: fill-box;
+  transition: transform 0.07s ease-in-out;
+}
+#avatar .eye.blink { transform: scaleY(0.08); }
+/* las pupilas se mueven suave incluso al saltar de posición */
+#avatar .pupil { transition: cx 0.12s ease-out, cy 0.12s ease-out; }
+
+/* ---------- smooth state transitions — nada cambia de golpe ---------- */
+#island {
+  transition:
+    max-width 0.55s cubic-bezier(0.22, 1.4, 0.36, 1),
+    padding 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.5s ease,
+    box-shadow 0.5s ease,
+    background-color 0.5s ease;
+}
+/* la entrada de la isla misma — llega, no aparece */
+@keyframes island-arrive {
+  0% { opacity: 0; transform: translateY(-18px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+#island { animation: island-arrive 0.6s cubic-bezier(0.22, 1.4, 0.36, 1); }
+
+/* cards — entrada springy y salida suave al decidir */
+@keyframes card-in {
+  0% { opacity: 0; transform: translateY(-10px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.item { animation: card-in 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) backwards; }
+.item.resolving {
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.5, 0, 0.75, 0);
+  opacity: 0;
+  transform: translateX(24px) scale(0.96);
+}
+.item.denying {
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.5, 0, 0.75, 0);
+  opacity: 0;
+  transform: translateX(-24px) scale(0.96);
+}
+
+/* notices — entrada discreta */
+@keyframes notice-in {
+  0% { opacity: 0; transform: translateX(-6px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+.notice-line { animation: notice-in 0.5s ease backwards; }
+
+/* burst groups — el contenedor respira entrada */
+@keyframes burst-in {
+  0% { opacity: 0; transform: scale(0.98); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.burst-group { animation: burst-in 0.5s cubic-bezier(0.22, 1.4, 0.36, 1) backwards; }
+
+/* botones — feedback físico en hover/press */
+button {
+  transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+button:active { transform: scale(0.94) !important; }
+
+/* freno — el pulso ya existe; suavizar entrada del estado braking */
+#island.braking { transition: box-shadow 0.6s ease, border-color 0.6s ease; }
+
+/* conn-dot — transiciones de color suaves */
+#conn-dot { transition: background-color 0.5s ease, box-shadow 0.5s ease; }
+
+/* presence dots — aparición pop */
+@keyframes pop-in {
+  0% { opacity: 0; transform: scale(0.5); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.presence-dot { animation: pop-in 0.35s cubic-bezier(0.22, 1.4, 0.36, 1) backwards; }
+
+/* respeta reduced-motion — accesibilidad no es opcional */
+@media (prefers-reduced-motion: reduce) {
+  #avatar, #island, .item, .notice-line, .burst-group, .presence-dot {
+    animation: none !important;
+  }
+  * { transition-duration: 0.01ms !important; }
+}
