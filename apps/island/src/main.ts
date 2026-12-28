@@ -826,6 +826,12 @@ function applyAvatarConfig(cfg: AvatarConfig): void {
     geo.setAttribute('height', String(hgt));
     geo.setAttribute('rx', String(corner));
     geo.setAttribute('fill', cfg.eyeColor);
+    // las cejas siguen la separacion configurada — van con las pupilas
+    const brow = document.querySelector('#' + eye + ' .brow');
+    if (brow) {
+      brow.setAttribute('x', String(cx - 2.2));
+      brow.setAttribute('fill', cfg.eyeColor);
+    }
   }
   // resplandor: el aura del guardian toma el color de sus ojos — la luz
   // que emite un personaje es la luz con que mira
