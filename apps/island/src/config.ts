@@ -26,4 +26,20 @@ if (automini) {
   });
 }
 
+// el fill de los sliders sigue al thumb — detalle de sistema operativo serio
+function paintRangeFill(input: HTMLInputElement): void {
+  const min = parseFloat(input.min || '0');
+  const max = parseFloat(input.max || '100');
+  const pct = ((parseFloat(input.value) - min) / (max - min)) * 100;
+  input.style.setProperty('--fill', pct + '%');
+}
+function armRangeFills(): void {
+  document.querySelectorAll('input[type="range"]').forEach((el) => {
+    const input = el as HTMLInputElement;
+    paintRangeFill(input);
+    input.addEventListener('input', () => paintRangeFill(input));
+  });
+}
+armRangeFills();
+
 import './main';

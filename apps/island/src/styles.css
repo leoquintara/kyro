@@ -1255,3 +1255,201 @@ body.config-window .swatch {
   transform: translateX(16px);
   background: var(--teal);
 }
+
+/* ============ hub commercial grade — la superficie de administracion
+   que se siente producto premium. modo Operate: scanabilidad y ritmo
+   por encima de expresion, la marca vive en los detalles precisos ============ */
+
+/* — superficies de browser que delatan lo ensamblado: themed — */
+body.config-window ::selection {
+  background: rgba(0, 214, 212, 0.28);
+  color: #fff;
+}
+body.config-window :focus-visible {
+  outline: 2px solid rgba(0, 214, 212, 0.65);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* — atmosfera: el hub respira el mismo mundo que la isla — */
+#hub {
+  background:
+    radial-gradient(500px 300px at 85% -5%, rgba(25, 139, 248, 0.07), transparent 65%),
+    radial-gradient(400px 320px at -10% 100%, rgba(0, 214, 212, 0.05), transparent 60%),
+    #0c0c14;
+}
+
+/* — sidebar: jerarquia editorial — */
+#hub-nav {
+  width: 188px;
+  padding: 18px 12px;
+  border-right: 1px solid rgba(255, 255, 255, 0.055);
+  background: rgba(255, 255, 255, 0.012);
+}
+.hub-brand {
+  padding: 4px 10px 18px;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.hub-item {
+  padding: 8.5px 10px;
+  font-size: 12.5px;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  color: #8b87a0;
+  border-radius: 8px;
+  position: relative;
+}
+.hub-item:hover {
+  color: #cfccdd;
+  background: rgba(255, 255, 255, 0.045);
+}
+.hub-item.active {
+  color: #e8fdfa;
+  background: rgba(0, 214, 212, 0.1);
+}
+/* el indicador activo: acento geometrico, no borde de carton — barra fina */
+.hub-item.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 20%;
+  height: 60%;
+  width: 2px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, var(--teal), transparent);
+}
+.hub-item svg { opacity: 0.85; }
+.hub-item.active svg { opacity: 1; }
+
+/* — contenido: medida editorial, ritmo generoso — */
+#hub-main {
+  padding: 30px 36px 40px;
+  max-width: 640px;
+}
+.hub-panel h2 {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: #f2f0fa;
+  margin-bottom: 4px;
+}
+.hub-sub {
+  font-size: 12.5px;
+  color: #8b87a0;
+  margin-bottom: 26px;
+  letter-spacing: -0.005em;
+}
+
+/* — preview del guardian: escenario con intencion — */
+#hub-preview {
+  padding: 22px 0 26px;
+  position: relative;
+}
+#hub-preview::before {
+  content: '';
+  position: absolute;
+  inset: 12% 22%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 214, 212, 0.09), transparent);
+  pointer-events: none;
+}
+#hub-preview #avatar {
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.45));
+}
+
+/* — filas de control: grid de etiqueta-control, alineacion de sistema — */
+body.config-window .cfg-row {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 2px 0;
+}
+body.config-window .cfg-row label {
+  width: auto;
+  font-size: 12.5px;
+  color: #a5a1b8;
+  font-weight: 450;
+  letter-spacing: -0.005em;
+}
+
+/* — swatches: ring states finos, depth real — */
+body.config-window .swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1), border-color 0.15s ease, box-shadow 0.18s ease;
+}
+body.config-window .swatch:hover {
+  transform: translateY(-1.5px) scale(1.06);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+body.config-window .swatch.active {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px rgba(0, 214, 212, 0.35), 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+body.config-window .swatches { gap: 8px; }
+
+/* — sliders completamente custom: el default del browser no es diseno — */
+body.config-window input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(0, 214, 212, 0.55) 0%, rgba(0, 214, 212, 0.55) var(--fill, 50%), rgba(255, 255, 255, 0.09) var(--fill, 50%));
+  outline: none;
+  cursor: pointer;
+}
+body.config-window input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #f2f0fa;
+  border: none;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 0.15s cubic-bezier(0.34, 1.4, 0.64, 1);
+  cursor: grab;
+}
+body.config-window input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+body.config-window input[type="range"]::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.05); }
+body.config-window input[type="range"]::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #f2f0fa;
+  border: none;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+}
+
+/* — toggle refinado — */
+body.config-window .toggle {
+  width: 40px;
+  height: 22px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+body.config-window .toggle .knob {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  background: #cfccdd;
+}
+body.config-window .toggle[aria-checked="true"] .knob { background: #e8fdfa; }
+
+/* — empty states: dignos, no apendices — */
+body.config-window .hub-empty {
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 22px;
+  font-size: 12.5px;
+  color: #8b87a0;
+  line-height: 1.6;
+  background: rgba(255, 255, 255, 0.018);
+}
+body.config-window .hub-empty p { margin-bottom: 8px; }
+body.config-window .hub-empty p:last-child { margin-bottom: 0; }
