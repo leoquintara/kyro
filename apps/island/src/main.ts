@@ -618,55 +618,47 @@ evalMini = function (): void {
   const eyes = document.querySelectorAll<SVGGElement>('#avatar .eye');
   if (!pupils.length) return;
 
-  // los ojos siguen el cursor moviendo el GRUPO eye con transform — agnóstico
-  // total de la forma interna (circle, rect, path): el avatar puede evolucionar
-  // rAF throttle: mousemove dispara hasta 125hz y cada evento tocaba estilo —
-  // jank garantizado. ahora el evento solo registra; un frame aplica una vez
-  // seguimiento con inercia — el objetivo lo fija el evento, la pupila
-  // interpola hacia el con lag organico. la convergencia se auto-detiene:
-  // cursor quieto = cero frames consumidos, la regla global por construccion
-  let targetX = 0;
-  let targetY = 0;
-  let curX = 0;
-  let curY = 0;
-  let lerpId = 0;
-  function paintEyes(): void {
+  // La transición CSS interpola entre eventos; el JavaScript no mantiene
+  // un loop de frames mientras el cursor está quieto.
+  function paintEyes(x: number, y: number): void {
     eyes.forEach((g) => {
-      g.style.transform = `translate(${curX * 1.1}px, ${curY * 0.8}px)`;
+      g.style.transform = `translate(${x * 2.1}px, ${y * 2.4}px)`;
     });
   }
-  function lerpTick(): void {
-    curX += (targetX - curX) * 0.16;
-    curY += (targetY - curY) * 0.16;
-    paintEyes();
-    if (Math.abs(targetX - curX) + Math.abs(targetY - curY) > 0.012) {
-      lerpId = requestAnimationFrame(lerpTick);
-    } else {
-      lerpId = 0;
-      curX = targetX;
-      curY = targetY;
-      paintEyes();
-    }
+
+  let nativeListenerReady = false;
+  let lastNativeEventAt = 0;
+  let localFrameId = 0;
+  let pendingLocalTarget: ReturnType<typeof cursorTarget> | null = null;
+
+  function queueLocalTarget(x: number, y: number): void {
+    pendingLocalTarget = cursorTarget(x, y, window.innerWidth);
+    if (localFrameId) return;
+    localFrameId = requestAnimationFrame(() => {
+      localFrameId = 0;
+      if (pendingLocalTarget) paintEyes(pendingLocalTarget.x, pendingLocalTarget.y);
+    });
   }
-  function wakeLerp(): void {
-    if (!lerpId) lerpId = requestAnimationFrame(lerpTick);
-  }
+
   // Rust envia coordenadas logicas relativas al webview. Si el listener
-  // nativo falla, mousemove sigue vivo: ninguna promesa puede apagarlo.
+  // nativo falla, mousemove sigue vivo. Solo la ruta activa escribe estilos:
+  // evita duplicar updates nativos + locales cuando el cursor está sobre Kyro.
   if ('__TAURI_INTERNALS__' in window) {
     void import('@tauri-apps/api/event')
       .then((mod) =>
         mod.listen<[number, number]>('guardian-cursor', (e) => {
+          lastNativeEventAt = performance.now();
           const target = cursorTarget(
             e.payload[0],
             e.payload[1],
             window.innerWidth,
           );
-          targetX = target.x;
-          targetY = target.y;
-          wakeLerp();
+          paintEyes(target.x, target.y);
         }),
       )
+      .then(() => {
+        nativeListenerReady = true;
+      })
       .catch((error: unknown) => {
         console.warn('No se pudo activar el seguimiento global del cursor:', error);
       });
@@ -674,14 +666,9 @@ evalMini = function (): void {
 
   // Respaldo local permanente; también mantiene vivo el avatar en browser.
   document.addEventListener('mousemove', (e) => {
-    const target = cursorTarget(
-      e.clientX,
-      e.clientY,
-      window.innerWidth,
-    );
-    targetX = target.x;
-    targetY = target.y;
-    wakeLerp();
+    if (nativeListenerReady && lastNativeEventAt > 0 &&
+      performance.now() - lastNativeEventAt < 100) return;
+    queueLocalTarget(e.clientX, e.clientY);
   });
 
   // parpadeo orgánico — 2.2 a 6.5s entre parpadeos, doble parpadeo ocasional

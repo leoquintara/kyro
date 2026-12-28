@@ -700,7 +700,6 @@ button.xs {
 #avatar .eye {
   transform-origin: center;
   transform-box: fill-box;
-  transition: transform 0.07s ease-in-out;
 }
 #avatar .eye .pupil {
   transform-origin: center;
@@ -708,9 +707,6 @@ button.xs {
   transition: transform 0.07s ease-in-out;
 }
 #avatar .eye.blink .pupil { transform: scaleY(0.1); }
-/* las pupilas se mueven suave incluso al saltar de posición */
-#avatar .pupil { transition: cx 0.12s ease-out, cy 0.12s ease-out; }
-
 /* ---------- smooth state transitions — nada cambia de golpe ---------- */
 #island {
   transition:
@@ -829,7 +825,7 @@ button:active { transform: scale(0.94) !important; }
 
 /* ---------- visor v3: glow luminoso real ---------- */
 #avatar .eye {
-  transition: transform 0.14s ease-out;
+  transition: transform 0.07s ease-out;
   transform-box: fill-box;
 }
 #avatar .pupil {

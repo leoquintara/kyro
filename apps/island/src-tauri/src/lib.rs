@@ -23,9 +23,18 @@ fn screen_to_window_css(
     [(screen_x - window_x) / scale, (screen_y - window_y) / scale]
 }
 
+fn cursor_moved(last: Option<(i32, i32)>, current: (i32, i32)) -> bool {
+    match last {
+        None => true,
+        Some((last_x, last_y)) => {
+            last_x.abs_diff(current.0) > 2 || last_y.abs_diff(current.1) > 2
+        }
+    }
+}
+
 #[cfg(test)]
 mod cursor_tracking_tests {
-    use super::screen_to_window_css;
+    use super::{cursor_moved, screen_to_window_css};
 
     #[test]
     fn global_cursor_is_emitted_in_webview_logical_coordinates() {
@@ -41,6 +50,17 @@ mod cursor_tracking_tests {
             screen_to_window_css(20.0, 30.0, 5.0, 10.0, 0.0),
             [15.0, 20.0]
         );
+    }
+
+    #[test]
+    fn first_cursor_position_is_emitted_without_integer_overflow() {
+        assert!(cursor_moved(None, (1200, 700)));
+    }
+
+    #[test]
+    fn cursor_threshold_ignores_jitter_but_keeps_vertical_motion() {
+        assert!(!cursor_moved(Some((10, 10)), (12, 11)));
+        assert!(cursor_moved(Some((10, 10)), (10, 13)));
     }
 }
 
@@ -175,13 +195,13 @@ pub fn run() {
                     use tauri::Emitter;
                     let tracker = win.clone();
                     std::thread::spawn(move || {
-                        let mut last: (i32, i32) = (i32::MIN, i32::MIN);
+                        let mut last = None;
                         loop {
                             if let Ok(pos) = tracker.cursor_position() {
                                 let xi = pos.x as i32;
                                 let yi = pos.y as i32;
-                                if (xi - last.0).abs() + (yi - last.1).abs() > 2 {
-                                    last = (xi, yi);
+                                if cursor_moved(last, (xi, yi)) {
+                                    last = Some((xi, yi));
                                     let origin = tracker
                                         .outer_position()
                                         .unwrap_or(tauri::PhysicalPosition { x: 0, y: 0 });
@@ -196,7 +216,7 @@ pub fn run() {
                                     let _ = tracker.emit("guardian-cursor", local);
                                 }
                             }
-                            std::thread::sleep(std::time::Duration::from_millis(33));
+                            std::thread::sleep(std::time::Duration::from_millis(66));
                         }
                     });
                 }
