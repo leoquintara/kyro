@@ -921,8 +921,11 @@ button:active { transform: scale(0.94) !important; }
 .access {
   width: 30px;
   height: 26px;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 0;
   background: transparent;
   border: none;
   border-radius: 8px;
@@ -930,7 +933,7 @@ button:active { transform: scale(0.94) !important; }
   cursor: pointer;
   transition: color 0.2s ease, background 0.2s ease, transform 0.15s ease;
 }
-.access svg { width: 16px; height: 16px; }
+.access svg { width: 16px; height: 16px; display: block; flex-shrink: 0; margin: auto; }
 .access:hover { color: var(--ink); background: var(--glass-soft); }
 .access:active { transform: scale(0.9); }
 .access.active {
