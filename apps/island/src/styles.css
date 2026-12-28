@@ -71,22 +71,7 @@ body {
   padding: 2px 4px 10px;
 }
 
-#brand .glyph {
-  font-size: 15px;
-  font-weight: 700;
-  background: linear-gradient(120deg, var(--blue), var(--teal));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  letter-spacing: 0.02em;
-}
 
-#brand .word {
-  font-size: 11px;
-  color: var(--ink-faint);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
 
 #brand .spacer {
   flex: 1;
@@ -540,24 +525,23 @@ button:focus-visible {
   border-color: var(--red);
   animation: pulse 1.6s ease-in-out infinite;
 }
-#island.braking #brand .glyph {
-  background: linear-gradient(120deg, var(--red), var(--amber));
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
-/* ---------- F9 risk heat — el borde cuenta la clase ---------- */
+#island.braking 
+/* ---------- F9 risk heat — la temperatura de la card cuenta la clase ----------
+   anti-slop: la franja border-left es el tell de UI ensamblada. el riesgo
+   se lee como atmosfera — borde completo tenido + wash sutil del tono */
 .item.risk-external {
-  border-left: 3px solid var(--red);
+  border-color: rgba(224, 108, 76, 0.38);
+  background: linear-gradient(135deg, rgba(224, 108, 76, 0.055), transparent 55%), rgba(255, 255, 255, 0.028);
 }
 .item.risk-irreversible {
-  border-left: 3px solid var(--amber);
+  border-color: rgba(232, 179, 74, 0.32);
+  background: linear-gradient(135deg, rgba(232, 179, 74, 0.045), transparent 55%), rgba(255, 255, 255, 0.028);
 }
 .item.risk-reversible {
-  border-left: 3px solid var(--green);
+  border-color: rgba(67, 214, 143, 0.22);
 }
 .item.risk-read {
-  border-left: 3px solid var(--ink-faint);
+  border-color: rgba(255, 255, 255, 0.07);
 }
 
 /* ---------- F5 chips de feedback ---------- */
@@ -661,17 +645,6 @@ button.xs {
   flex: 0 0 auto;
   filter: drop-shadow(0 0 6px rgba(0, 214, 212, 0.35));
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-#brand:hover #avatar { transform: scale(1.08); }
-#brand .word {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  background: linear-gradient(90deg, #198bf8, #00d6d4);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  text-transform: lowercase;
 }
 
 /* ---------- botón mini ---------- */
@@ -832,7 +805,6 @@ button:active { transform: scale(0.94) !important; }
   align-items: center;
   padding: 6px 8px 4px 4px;
 }
-#brand .word { font-size: 13.5px; }
 
 /* la pill minimizada ES el avatar — casi nada más */
 #island.minimized { max-width: 108px; }
