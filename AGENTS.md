@@ -79,3 +79,22 @@ yarn format      # prettier antes de commit
 - `backdrop-filter` no se usa en la ventana real: no hay nada detrás dentro del webview — es costo de compositor sin beneficio
 - Ventanas ocultas no gastan: cerrar = ocultar (playbook Coucou), y las páginas ocultas no deben correr timers de animación
 - Medir antes de creer: CPU en idle se valida con PowerShell Get-Process en cualquier PR que toque la isla
+
+## Integraciones nativas — Rust primero, siempre
+
+Regla de arquitectura (decision del usuario): cualquier capacidad que el
+webview no pueda hacer se implementa en Rust directamente, no se fuerza
+desde el frontend. El webview es solo la cara; el sistema nativo es Rust.
+
+Ya vigentes bajo esta regla:
+- tracking global del cursor (hilo GetCursorPos — los ojos siguen al usuario
+  por todo el escritorio)
+- ventana de config nativa pre-creada oculta (playbook Coucou)
+
+Candidatas naturales del roadmap: hotkeys globales, deteccion de ventana
+activa/focus, monitoreo de clipboard, watchers de filesystem, presencia/
+idle del usuario, bandeja de sistema, notificaciones nativas.
+
+Corolario: si una feature parece necesitar un hack del webview, esa es la
+senal de que pertenece a Rust. El costo de compile se paga una vez; el
+hack se paga siempre.
