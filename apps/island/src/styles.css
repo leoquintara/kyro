@@ -824,7 +824,7 @@ button:active { transform: scale(0.94) !important; }
 /* overflow hidden SOLO en minimizado — el base recortaba los glows del
    avatar y las sombras de las cards. En expandido nada desborda: el tray
    tiene su propio scroll y la ventana ya crece al contenido */
-#island.minimized { overflow: hidden; }
+#island.minimized { overflow: visible; }
 
 /* los glows internos del tray se recortan apenas por su scroll — precio
    normal del acotamiento; el fix importante era el nivel isla */
