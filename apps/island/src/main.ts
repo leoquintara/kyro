@@ -867,6 +867,26 @@ if (glassInput) {
   });
 }
 
+// aire del glow — padding interno que da espacio al resplandor
+function applyGlowRoom(px: number): void {
+  document.getElementById('island')?.style.setProperty('--glow-room', px + 'px');
+}
+const glowRoomInput = document.getElementById('cfg-glow-room') as HTMLInputElement | null;
+let glowRoom = 10;
+try {
+  const raw = localStorage.getItem('kyro-glow-room');
+  if (raw) glowRoom = parseFloat(raw);
+} catch { /* default */ }
+applyGlowRoom(glowRoom);
+if (glowRoomInput) {
+  glowRoomInput.value = String(glowRoom);
+  glowRoomInput.addEventListener('input', () => {
+    glowRoom = parseFloat(glowRoomInput.value);
+    applyGlowRoom(glowRoom);
+    try { localStorage.setItem('kyro-glow-room', String(glowRoom)); } catch { /* sesion */ }
+  });
+}
+
 wireSlider('cfg-eye-size', 'eyeSize');
 wireSlider('cfg-eye-gap', 'eyeGap');
 wireSlider('cfg-roundness', 'roundness');

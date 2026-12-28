@@ -1666,3 +1666,14 @@ body.config-window .cfg-row.toggle-row {
 
 /* glow room en cualquier modo — la sombra no se corta nunca */
 #avatar { margin: 4px; }
+
+/* ---------- aire del glow — padding interno administrable ----------
+   la ventana os se dimensiona al contenido: el margen EXTERNO es cero
+   (flush al borde), pero el padding INTERNO crea el espacio transparente
+   donde el drop-shadow del resplandor puede pintarse sin cortarse.
+   administrable desde config — mas padding = glow mas amplio visible */
+#island {
+  margin: 0 !important;
+  padding: var(--glow-room, 10px);
+  box-sizing: border-box;
+}
