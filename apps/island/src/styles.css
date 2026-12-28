@@ -53,7 +53,6 @@ body {
     0 24px 60px -18px rgba(0, 0, 0, 0.75),
     inset 0 1px 0 rgba(255, 255, 255, 0.07);
   padding: 12px 14px;
-  overflow: hidden;
   animation: island-in 0.45s cubic-bezier(0.22, 1.2, 0.36, 1);
 }
 
@@ -702,7 +701,6 @@ button.xs {
     max-width 0.45s cubic-bezier(0.22, 1, 0.36, 1),
     padding 0.45s cubic-bezier(0.22, 1, 0.36, 1),
     border-radius 0.45s ease;
-  overflow: hidden;
 }
 #island.minimized {
   max-width: 190px;
@@ -846,3 +844,11 @@ button:active { transform: scale(0.94) !important; }
 }
 #island.minimized #presence,
 #island.minimized .word { display: none; }
+
+/* overflow hidden SOLO en minimizado — el base recortaba los glows del
+   avatar y las sombras de las cards. En expandido nada desborda: el tray
+   tiene su propio scroll y la ventana ya crece al contenido */
+#island.minimized { overflow: hidden; }
+
+/* los glows internos del tray se recortan apenas por su scroll — precio
+   normal del acotamiento; el fix importante era el nivel isla */
