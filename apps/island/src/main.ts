@@ -449,7 +449,6 @@ document.getElementById('mini-btn')?.addEventListener('click', () => {
   const btn = document.getElementById('mini-btn');
   if (btn) {
     btn.classList.toggle('off', !autoMini);
-    btn.textContent = autoMini ? 'mini' : 'mini off';
   }
   evalMini();
 });
@@ -530,9 +529,110 @@ document.getElementById('brake-btn')?.addEventListener('click', () => {
       braking = next;
       document.getElementById('island')?.classList.toggle('braking', braking);
       const btn = document.getElementById('brake-btn');
-      if (btn) btn.textContent = braking ? 'freno ON' : 'freno';
+      if (btn) btn.classList.toggle('braking-on', braking);
     }
   });
 });
+
+
+// ---------- navegacion de vistas — la barra de accesos ----------
+function showView(name: 'tray' | 'config'): void {
+  const tray = document.getElementById('view-tray');
+  const cfg = document.getElementById('view-config');
+  if (tray) tray.hidden = name !== 'tray';
+  if (cfg) cfg.hidden = name !== 'config';
+  document.getElementById('nav-tray')?.classList.toggle('active', name === 'tray');
+  document.getElementById('nav-config')?.classList.toggle('active', name === 'config');
+}
+document.getElementById('nav-tray')?.addEventListener('click', () => showView('tray'));
+document.getElementById('nav-config')?.addEventListener('click', () => showView('config'));
+
+// ---------- personalizacion del guardian — el guardian es tuyo ----------
+interface AvatarConfig {
+  bodyHi: string;
+  bodyLo: string;
+  eyeColor: string;
+  eyeSize: number;
+  eyeGap: number;
+  roundness: number;
+}
+const AVATAR_DEFAULTS: AvatarConfig = {
+  bodyHi: '#232c3e',
+  bodyLo: '#141b29',
+  eyeColor: '#f4f7fb',
+  eyeSize: 2.5,
+  eyeGap: 8.8,
+  roundness: 7.4,
+};
+
+function applyAvatarConfig(cfg: AvatarConfig): void {
+  document.getElementById('skin-hi')?.setAttribute('stop-color', cfg.bodyHi);
+  document.getElementById('skin-lo')?.setAttribute('stop-color', cfg.bodyLo);
+  document.querySelector('#avatar .skin')?.setAttribute('rx', String(cfg.roundness));
+  const pl = document.querySelector('#eye-l .pupil');
+  const pr = document.querySelector('#eye-r .pupil');
+  for (const pup of [pl, pr]) {
+    pup?.setAttribute('r', String(cfg.eyeSize));
+    pup?.setAttribute('fill', cfg.eyeColor);
+  }
+  // separacion simetrica desde el centro del viewbox (x=16)
+  pl?.setAttribute('cx', String(16 - cfg.eyeGap / 2));
+  pr?.setAttribute('cx', String(16 + cfg.eyeGap / 2));
+}
+
+function loadAvatarConfig(): AvatarConfig {
+  try {
+    const raw = localStorage.getItem('kyro-avatar');
+    if (raw) return { ...AVATAR_DEFAULTS, ...(JSON.parse(raw) as Partial<AvatarConfig>) };
+  } catch {
+    // config corrupta — defaults
+  }
+  return { ...AVATAR_DEFAULTS };
+}
+
+function saveAvatarConfig(cfg: AvatarConfig): void {
+  try {
+    localStorage.setItem('kyro-avatar', JSON.stringify(cfg));
+  } catch {
+    // storage bloqueado — la personalizacion vive en sesion
+  }
+}
+
+const avatarCfg = loadAvatarConfig();
+applyAvatarConfig(avatarCfg);
+
+document.querySelectorAll('#cfg-body .swatch').forEach((el) => {
+  el.addEventListener('click', () => {
+    avatarCfg.bodyHi = el.getAttribute('data-hi') ?? avatarCfg.bodyHi;
+    avatarCfg.bodyLo = el.getAttribute('data-lo') ?? avatarCfg.bodyLo;
+    document.querySelectorAll('#cfg-body .swatch').forEach((s) => s.classList.remove('active'));
+    el.classList.add('active');
+    applyAvatarConfig(avatarCfg);
+    saveAvatarConfig(avatarCfg);
+  });
+});
+document.querySelectorAll('#cfg-eyes .swatch').forEach((el) => {
+  el.addEventListener('click', () => {
+    avatarCfg.eyeColor = el.getAttribute('data-color') ?? avatarCfg.eyeColor;
+    document.querySelectorAll('#cfg-eyes .swatch').forEach((s) => s.classList.remove('active'));
+    el.classList.add('active');
+    applyAvatarConfig(avatarCfg);
+    saveAvatarConfig(avatarCfg);
+  });
+});
+
+function wireSlider(id: string, key: 'eyeSize' | 'eyeGap' | 'roundness'): void {
+  const input = document.getElementById(id) as HTMLInputElement | null;
+  if (!input) return;
+  input.value = String(avatarCfg[key]);
+  input.addEventListener('input', () => {
+    avatarCfg[key] = parseFloat(input.value);
+    applyAvatarConfig(avatarCfg);
+    saveAvatarConfig(avatarCfg);
+  });
+}
+wireSlider('cfg-eye-size', 'eyeSize');
+wireSlider('cfg-eye-gap', 'eyeGap');
+wireSlider('cfg-roundness', 'roundness');
 
 void boot();
