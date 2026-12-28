@@ -71,7 +71,7 @@ const SNOOZE_OPTIONS: Array<{ label: string; ms: number }> = [
   { label: '4h', ms: 14_400_000 },
 ];
 
-function render(items: ActionableItem[]): void {
+let render = function (items: ActionableItem[]): void {
   currentItems = items;
   const tray = document.getElementById('tray');
   const empty = document.getElementById('empty');
@@ -393,6 +393,64 @@ async function boot(): Promise<void> {
   void refreshPresence();
   setInterval(() => void refreshPresence(), 30_000);
 }
+
+// ---------- minimizado automático ----------
+// ON por defecto (el usuario lo pidió como opción — toggle en cabecera).
+// Colapsa a avatar-pill cuando no hay pendientes y el mouse no está encima;
+// expande al entrar el mouse o al llegar items. La isla ocupa atención
+// solo cuando tiene algo que decir — calma por defecto llevada a la forma.
+let autoMini = true;
+let minimized = false;
+let miniTimer: ReturnType<typeof setTimeout> | null = null;
+let hovering = false;
+
+function applyMini(state: boolean): void {
+  minimized = state;
+  document.getElementById('island')?.classList.toggle('minimized', state);
+}
+
+function evalMini(): void {
+  if (miniTimer) clearTimeout(miniTimer);
+  const hasPending = currentItems.some((i) =>
+    i.mode === 'approval' ? i.state === 'pending' : i.state === 'active',
+  );
+  if (!autoMini || hasPending || hovering) {
+    applyMini(false);
+    return;
+  }
+  // idle sin pendientes — colapsar tras un respiro (no instantáneo: el
+  // parpadeo de colapso inmediato es ruido visual en sí mismo)
+  miniTimer = setTimeout(() => {
+    if (autoMini && !hovering) applyMini(true);
+  }, 2500);
+}
+
+// reevaluar en cada render — la llegada de items expande sola
+const origRender = render;
+render = function (items: ActionableItem[]): void {
+  origRender(items);
+  evalMini();
+};
+
+const islandEl = document.getElementById('island');
+islandEl?.addEventListener('mouseenter', () => {
+  hovering = true;
+  applyMini(false);
+});
+islandEl?.addEventListener('mouseleave', () => {
+  hovering = false;
+  evalMini();
+});
+
+document.getElementById('mini-btn')?.addEventListener('click', () => {
+  autoMini = !autoMini;
+  const btn = document.getElementById('mini-btn');
+  if (btn) {
+    btn.classList.toggle('off', !autoMini);
+    btn.textContent = autoMini ? 'mini' : 'mini off';
+  }
+  evalMini();
+});
 
 // F15 — wiring del freno: una sola vez, independiente del render
 document.getElementById('brake-btn')?.addEventListener('click', () => {

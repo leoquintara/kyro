@@ -40,6 +40,23 @@ fn daemon_auth() -> Result<DaemonAuth, String> {
 pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![daemon_auth])
+        .setup(|app| {
+            // top-center horizontal — estilo Dynamic Island. La ventana flota
+            // centrada arriba; el usuario puede arrastrarla desde la cabecera.
+            use tauri::Manager;
+            if let Some(win) = app.get_webview_window("main") {
+                if let Ok(Some(monitor)) = win.primary_monitor() {
+                    let screen = monitor.size();
+                    let win_size = win.outer_size().unwrap_or(tauri::PhysicalSize {
+                        width: 480,
+                        height: 320,
+                    });
+                    let x = (screen.width as i32 - win_size.width as i32) / 2;
+                    win.set_position(tauri::PhysicalPosition { x, y: 12 }).ok();
+                }
+            }
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error al correr kyro island");
 }
