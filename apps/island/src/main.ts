@@ -496,13 +496,22 @@ evalMini = function (): void {
 
   // los ojos siguen el cursor moviendo el GRUPO eye con transform — agnóstico
   // total de la forma interna (circle, rect, path): el avatar puede evolucionar
+  // rAF throttle: mousemove dispara hasta 125hz y cada evento tocaba estilo —
+  // jank garantizado. ahora el evento solo registra; un frame aplica una vez
+  let pendingX = 0;
+  let pendingY = 0;
+  let rafId = 0;
   document.addEventListener('mousemove', (e) => {
     const cx = window.innerWidth / 2;
     const cy = 40; // la isla vive arriba
-    const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2)));
-    const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 500));
-    eyes.forEach((g) => {
-      g.style.transform = `translate(${dx * 1.1}px, ${dy * 0.8}px)`;
+    pendingX = Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2)));
+    pendingY = Math.max(-1, Math.min(1, (e.clientY - cy) / 500));
+    if (rafId) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      eyes.forEach((g) => {
+        g.style.transform = `translate(${pendingX * 1.1}px, ${pendingY * 0.8}px)`;
+      });
     });
   });
 
