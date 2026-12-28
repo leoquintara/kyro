@@ -123,6 +123,16 @@ export async function startDaemonServer(opts: DaemonServerOptions): Promise<{
   });
 
   async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    // CORS: la isla (webview en localhost:1421) es cross-origin del daemon.
+    // auth por token, nada ambiente — un sitio malicioso sin token recibe 401
+    res.setHeader('access-control-allow-origin', '*');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
+        'access-control-allow-headers': 'authorization, content-type',
+      }).end();
+      return;
+    }
     if (req.url === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
       return;
