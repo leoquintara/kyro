@@ -380,11 +380,11 @@ async function boot(): Promise<void> {
     baseUrl: `http://127.0.0.1:${port}`,
     token,
     onItems: render,
-    onDisconnect: () => {
+    onDisconnect: (error) => {
       setConn('off');
       const status = document.getElementById('conn-status');
       if (status) {
-        status.textContent = 'daemon desconectado — reintentando…';
+        status.textContent = 'daemon desconectado' + (error ? ' — ' + error : ' — reintentando');
         status.className = 'visible error';
       }
     },

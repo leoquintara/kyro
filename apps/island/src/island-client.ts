@@ -14,7 +14,7 @@ export interface IslandClientOptions {
   /// inyectables para tests
   fetchFn?: typeof fetch;
   onItems?: (items: ActionableItem[]) => void;
-  onDisconnect?: () => void;
+  onDisconnect?: (error?: string) => void;
 }
 
 export interface DecideResult {
@@ -25,6 +25,7 @@ export interface DecideResult {
 export class IslandClient {
   private readonly items = new Map<string, ActionableItem>();
   private readonly fetchFn: typeof fetch;
+  lastError: string | undefined;
   private abort: AbortController | null = null;
 
   constructor(private readonly opts: IslandClientOptions) {
@@ -44,11 +45,12 @@ export class IslandClient {
       try {
         await this.stream();
         backoff = 500; // stream cerrado limpio — backoff reset
-      } catch {
-        // daemon caído — reintento
+      } catch (err) {
+        // el error NO se traga — la isla lo muestra; adivinar no es depurar
+        this.lastError = err instanceof Error ? err.message : String(err);
       }
       if (this.abort.signal.aborted) break;
-      this.opts.onDisconnect?.();
+      this.opts.onDisconnect?.(this.lastError);
       await sleep(backoff);
       backoff = Math.min(backoff * 2, 10_000);
     }
