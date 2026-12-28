@@ -41,7 +41,7 @@ fn resize_island(window: tauri::WebviewWindow, width: u32, height: u32) -> Resul
             })
             .map_err(|e| e.to_string())?;
         window
-            .set_position(tauri::PhysicalPosition { x, y: 12 })
+            .set_position(tauri::PhysicalPosition { x, y: 0 })
             .map_err(|e| e.to_string())?;
     }
     Ok(())
@@ -77,7 +77,7 @@ pub fn run() {
                         height: 320,
                     });
                     let x = (screen.width as i32 - win_size.width as i32) / 2;
-                    win.set_position(tauri::PhysicalPosition { x, y: 12 }).ok();
+                    win.set_position(tauri::PhysicalPosition { x, y: 0 }).ok();
                 }
             }
             Ok(())

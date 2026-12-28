@@ -879,3 +879,31 @@ button:active { transform: scale(0.94) !important; }
   backdrop-filter: blur(22px) saturate(1.5);
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
 }
+
+/* ---------- flush al borde superior — Dynamic Island de verdad ----------
+   pegada arriba: esquinas superiores rectas, inferiores redondeadas */
+#island { border-radius: 0 0 26px 26px; }
+
+/* ---------- modo minimalista: SOLO LOS OJOS ----------
+   la pill desaparece — fondo transparente, sin blur, sin bordes — y el
+   squircle se desvanece. Lo que queda flotando en el borde superior es
+   la mirada misma siguiendo tu cursor. máxima calma: la interfaz es
+   presencia pura */
+#island.minimized {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-color: transparent;
+  max-width: 76px;
+  box-shadow: none;
+}
+#avatar .skin { transition: opacity 0.5s ease; }
+#island.minimized #avatar .skin { opacity: 0; }
+#island.minimized #conn-dot { display: none; }
+/* los ojos cobran protagonismo — apenas más grandes para leer la mirada */
+#island.minimized #avatar {
+  width: 38px;
+  height: 38px;
+  filter: none;
+}
+#island.minimized #brand { padding: 3px 4px; justify-content: center; }

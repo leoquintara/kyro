@@ -10,7 +10,7 @@
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type {
@@ -93,10 +93,19 @@ export async function startDaemonServer(opts: DaemonServerOptions): Promise<{
   close: () => Promise<void>;
   token: string;
 }> {
-  const token = randomUUID();
+  // token ESTABLE por dataDir: reusar el existente si el archivo ya está.
+  // Rotar en cada boot no añade seguridad real (quien leyó el archivo una
+  // vez puede releerlo siempre — mismo usuario, mismo acceso) pero sí
+  // invalida a las superficies conectadas: la isla leía un token que el
+  // daemon nuevo ya no aceptaba — el 'daemon desconectado' recurrente.
   await mkdir(opts.dataDir, { recursive: true });
-  await writeFile(join(opts.dataDir, 'daemon-token'), token, { mode: 0o600 });
-  await writeFile(join(opts.dataDir, 'daemon-port'), String(opts.port), { mode: 0o600 });
+  let token: string;
+  try {
+    const existing = await readFile(join(opts.dataDir, 'daemon-token'), 'utf8');
+    token = existing.trim().length >= 32 ? existing.trim() : randomUUID();
+  } catch {
+    token = randomUUID();
+  }
 
   // sesiones MCP: sessionId → transport, y sessionId → identidad del agente.
   // v1: la identidad viene del clientInfo self-declarado del initialize —
