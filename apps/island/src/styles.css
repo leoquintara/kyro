@@ -896,7 +896,7 @@ button:active { transform: scale(0.94) !important; }
   box-shadow: none;
 }
 #avatar .skin { transition: opacity 0.5s ease; }
-#island.minimized #avatar .skin { opacity: 0; }
+
 #island.minimized #conn-dot { display: none; }
 /* los ojos cobran protagonismo — apenas más grandes para leer la mirada */
 #island.minimized #avatar {
