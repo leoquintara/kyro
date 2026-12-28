@@ -305,6 +305,11 @@ export async function startDaemonServer(opts: DaemonServerOptions): Promise<{
     http.listen(opts.port, '127.0.0.1', resolve);
   });
 
+  // bind exitoso — ahora sí el archivo publica la verdad del proceso vivo
+  await mkdir(opts.dataDir, { recursive: true });
+  await writeFile(join(opts.dataDir, 'daemon-token'), token, { mode: 0o600 });
+  await writeFile(join(opts.dataDir, 'daemon-port'), String(opts.port), { mode: 0o600 });
+
   return {
     token,
     close: async () => {
