@@ -1548,3 +1548,24 @@ body.config-window .swatches { flex-wrap: wrap; }
 }
 .shape-swatch svg { width: 16px; height: 16px; }
 .shape-swatch.active { color: var(--teal); }
+
+/* ---------- expresividad de humor — el cuerpo cambia de color ----------
+   css sobre los stops del gradiente: gana a los presentation attributes
+   de la personalizacion SOLO mientras el humor esta activo; al volver a
+   calma el guardian recupera sus colores elegidos automaticamente */
+#avatar stop {
+  transition: stop-color 0.7s ease;
+}
+/* accion critica — semi rojo de alarma: el guardian se enciende cuando
+   algo quiere salir del perimetro. el cuerpo ES la alerta */
+#avatar.mood-accion #skin-hi { stop-color: #57262c; }
+#avatar.mood-accion #skin-lo { stop-color: #331417; }
+/* analisis — azul electrico de procesamiento: la mente cruzando datos */
+#avatar.mood-analisis #skin-hi { stop-color: #1d2f52; }
+#avatar.mood-analisis #skin-lo { stop-color: #0f1a33; }
+/* escritura — ambar de forja: concentracion calida de cirujano */
+#avatar.mood-escritura #skin-hi { stop-color: #40342a; }
+#avatar.mood-escritura #skin-lo { stop-color: #262014; }
+/* lectura — apenas mas frio que la calma: atencion serena */
+#avatar.mood-lectura #skin-hi { stop-color: #212f42; }
+#avatar.mood-lectura #skin-lo { stop-color: #121b2b; }
