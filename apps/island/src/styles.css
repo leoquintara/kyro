@@ -734,7 +734,12 @@ button.xs {
   transform-box: fill-box;
   transition: transform 0.07s ease-in-out;
 }
-#avatar .eye.blink { transform: scaleY(0.08); }
+#avatar .eye .pupil {
+  transform-origin: center;
+  transform-box: fill-box;
+  transition: transform 0.07s ease-in-out;
+}
+#avatar .eye.blink .pupil { transform: scaleY(0.1); }
 /* las pupilas se mueven suave incluso al saltar de posición */
 #avatar .pupil { transition: cx 0.12s ease-out, cy 0.12s ease-out; }
 
@@ -852,3 +857,15 @@ button:active { transform: scale(0.94) !important; }
 
 /* los glows internos del tray se recortan apenas por su scroll — precio
    normal del acotamiento; el fix importante era el nivel isla */
+
+/* ---------- visor v3: glow luminoso real ---------- */
+#avatar .eye {
+  transition: transform 0.14s ease-out;
+  transform-box: fill-box;
+}
+#avatar .pupil {
+  filter: drop-shadow(0 0 2.2px rgba(79, 252, 239, 0.95)) drop-shadow(0 0 5px rgba(69, 245, 232, 0.45));
+}
+#avatar #mouth {
+  filter: drop-shadow(0 0 2px rgba(79, 252, 239, 0.7));
+}

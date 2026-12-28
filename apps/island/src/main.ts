@@ -495,23 +495,15 @@ evalMini = function (): void {
   const eyes = document.querySelectorAll<SVGGElement>('#avatar .eye');
   if (!pupils.length) return;
 
-  // pupilas siguen el cursor — soporta circle (cx/cy) y rect (x/y): el
-  // avatar puede cambiar de forma sin tocar este código
-  const isCircle = pupils[0]!.tagName.toLowerCase() === 'circle';
-  const xa = isCircle ? 'cx' : 'x';
-  const ya = isCircle ? 'cy' : 'y';
-  const homes = Array.from(pupils).map((p) => ({
-    x: parseFloat(p.getAttribute(xa) ?? '0'),
-    y: parseFloat(p.getAttribute(ya) ?? '0'),
-  }));
+  // los ojos siguen el cursor moviendo el GRUPO eye con transform — agnóstico
+  // total de la forma interna (circle, rect, path): el avatar puede evolucionar
   document.addEventListener('mousemove', (e) => {
     const cx = window.innerWidth / 2;
     const cy = 40; // la isla vive arriba
     const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2)));
     const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 500));
-    pupils.forEach((p, i) => {
-      p.setAttribute(xa, String(homes[i]!.x + dx * 1.2));
-      p.setAttribute(ya, String(homes[i]!.y + dy * 0.9));
+    eyes.forEach((g) => {
+      g.style.transform = `translate(${dx * 1.1}px, ${dy * 0.8}px)`;
     });
   });
 
