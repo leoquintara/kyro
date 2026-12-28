@@ -1954,6 +1954,36 @@ body.config-window .cfg-row.toggle-row {
   .estado-list *, .estado-list *::before, .estado-list *::after { animation: none !important; transition: none !important; }
 }
 
+/* El sidebar y el contenido tienen scroll independiente.
+   El hub ocupa el viewport; solo el panel derecho se desplaza. */
+html:has(body.config-window),
+body.config-window {
+  height: 100%;
+  overflow: hidden;
+}
+body.config-window #hub {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+body.config-window #hub-nav {
+  height: 100vh;
+  height: 100dvh;
+  flex: 0 0 188px;
+  align-self: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body.config-window #hub-main {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* Explicit still poses prevent legacy island keyframes leaking into cards. */
 .estado-list .emo-frustracion .pupil,
 .estado-list .emo-enojo .pupil,
