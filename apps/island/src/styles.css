@@ -1690,3 +1690,12 @@ body.config-window .cfg-row.toggle-row {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* la pill minima se ajusta al contenido y se centra en la ventana —
+   width fijo 440 + max-width dejaba el avatar pegado a la izquierda
+   cuando la ventana os es mas ancha que la pill colapsada */
+#island.minimized {
+  width: fit-content;
+  margin-left: auto;
+  margin-right: auto;
+}
