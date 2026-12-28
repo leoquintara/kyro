@@ -1462,7 +1462,7 @@ body.config-window .swatches { flex-wrap: wrap; }
   38%, 55% { transform: translateX(0.9px); }
   80%, 100% { transform: translateX(-0.9px); }
 }
-#avatar.mood-lectura .pupil {
+.mood-lectura .pupil {
   animation: scan-read 3.4s ease-in-out infinite;
 }
 
@@ -1474,12 +1474,12 @@ body.config-window .swatches { flex-wrap: wrap; }
   75% { transform: translateX(1.1px) scaleY(0.92); }
   100% { transform: translateX(-1.4px) scaleY(0.92); }
 }
-#avatar.mood-analisis .pupil {
+.mood-analisis .pupil {
   animation: scan-analyze 1.9s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 /* escritura — mirada fija de cirujano: levemente entrecerrada, quieta */
-#avatar.mood-escritura .pupil {
+.mood-escritura .pupil {
   transform: scaleY(0.82);
 }
 
@@ -1490,10 +1490,61 @@ body.config-window .swatches { flex-wrap: wrap; }
   30% { transform: scaleY(1.22) translateX(0.25px); }
   60% { transform: scaleY(1.22) translateX(-0.25px); }
 }
-#avatar.mood-accion .pupil {
+.mood-accion .pupil {
   animation: alert-tremor 0.9s ease-in-out infinite;
 }
 /* el dormido no gasta ni un frame de humor tampoco — regla global */
 #island.dormant #avatar .pupil {
   animation-play-state: paused;
 }
+
+/* ---------- vista de estados — la galeria del lenguaje corporal ---------- */
+.estado-list { display: flex; flex-direction: column; gap: 10px; }
+.estado-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.018);
+  transition: border-color 0.2s ease;
+}
+.estado-row:hover { border-color: rgba(0, 214, 212, 0.2); }
+.estado-preview {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  position: relative;
+  border-radius: 12px;
+  background: radial-gradient(closest-side, rgba(88, 98, 128, 0.22), rgba(88, 98, 128, 0.05) 78%, transparent);
+}
+.estado-preview .mini-avatar {
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+}
+.estado-info strong {
+  font-size: 13px;
+  font-weight: 550;
+  color: #e6e3f2;
+  letter-spacing: -0.01em;
+}
+.estado-info p {
+  font-size: 12px;
+  color: #8b87a0;
+  margin-top: 2px;
+  line-height: 1.45;
+}
+
+/* shape swatches — los iconos geometricos llevan el color del texto */
+.shape-swatch {
+  display: grid;
+  place-items: center;
+  color: #cfccdd;
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+.shape-swatch svg { width: 16px; height: 16px; }
+.shape-swatch.active { color: var(--teal); }

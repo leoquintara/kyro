@@ -658,6 +658,7 @@ interface AvatarConfig {
   eyeGap: number;
   roundness: number;
   pupilShape: number;
+  eyeShape: 'round' | 'square' | 'capsule';
   blinkRate: number;
   glow: number;
   avatarSize: number;
@@ -670,6 +671,7 @@ const AVATAR_DEFAULTS: AvatarConfig = {
   eyeGap: 8.8,
   roundness: 7.4,
   pupilShape: 1,
+  eyeShape: 'round' as const,
   blinkRate: 1,
   glow: 0.6,
   avatarSize: 72,
@@ -679,17 +681,34 @@ function applyAvatarConfig(cfg: AvatarConfig): void {
   document.getElementById('skin-hi')?.setAttribute('stop-color', cfg.bodyHi);
   document.getElementById('skin-lo')?.setAttribute('stop-color', cfg.bodyLo);
   document.querySelector('#avatar .skin')?.setAttribute('rx', String(cfg.roundness));
-  const pl = document.querySelector('#eye-l .pupil');
-  const pr = document.querySelector('#eye-r .pupil');
-  for (const pup of [pl, pr]) {
-    pup?.setAttribute('rx', String(cfg.eyeSize));
-    // forma de ojos: ry escala contra rx — 1 redondo, <1 entrecerrados, >1 asombrados
-    pup?.setAttribute('ry', String(cfg.eyeSize * cfg.pupilShape));
-    pup?.setAttribute('fill', cfg.eyeColor);
-  }
   // separacion simetrica desde el centro del viewbox (x=16)
-  pl?.setAttribute('cx', String(16 - cfg.eyeGap / 2));
-  pr?.setAttribute('cx', String(16 + cfg.eyeGap / 2));
+  const cxL = 16 - cfg.eyeGap / 2;
+  const cxR = 16 + cfg.eyeGap / 2;
+  // geometria dual: cada ojo lleva ellipse y rect — el tipo activo se alterna.
+  // round = ellipse libre; square = rect de esquinas duras; capsule = estadio vertical
+  const w = cfg.eyeSize * 2;
+  const hgt = cfg.eyeSize * 2 * cfg.pupilShape;
+  const corner = cfg.eyeShape === 'capsule' ? Math.min(w, hgt) / 2 : 0.6;
+  for (const eye of ['eye-l', 'eye-r']) {
+    const cx = eye === 'eye-l' ? cxL : cxR;
+    const ell = document.querySelector('#' + eye + ' .pupil-round');
+    const geo = document.querySelector('#' + eye + ' .pupil-geo');
+    if (!ell || !geo) continue;
+    const round = cfg.eyeShape === 'round';
+    ell.setAttribute('display', round ? 'inline' : 'none');
+    geo.setAttribute('display', round ? 'none' : 'inline');
+    ell.setAttribute('cx', String(cx));
+    ell.setAttribute('rx', String(cfg.eyeSize));
+    // forma de ojos: ry escala contra rx — 1 redondo, <1 entrecerrados, >1 asombrados
+    ell.setAttribute('ry', String(cfg.eyeSize * cfg.pupilShape));
+    ell.setAttribute('fill', cfg.eyeColor);
+    geo.setAttribute('x', String(cx - w / 2));
+    geo.setAttribute('y', String(15 - hgt / 2));
+    geo.setAttribute('width', String(w));
+    geo.setAttribute('height', String(hgt));
+    geo.setAttribute('rx', String(corner));
+    geo.setAttribute('fill', cfg.eyeColor);
+  }
   // resplandor: el aura del guardian toma el color de sus ojos — la luz
   // que emite un personaje es la luz con que mira
   const avatar = document.getElementById('avatar');
@@ -785,6 +804,20 @@ wireSlider('cfg-pupil-shape', 'pupilShape');
 wireSlider('cfg-blink-rate', 'blinkRate');
 wireSlider('cfg-glow', 'glow');
 wireSlider('cfg-avatar-size', 'avatarSize');
+
+// geometria de ojos — redondo, cuadrado, cilindro: el caracter cambia de base
+document.querySelectorAll('#cfg-eye-shape .shape-swatch').forEach((el) => {
+  el.addEventListener('click', () => {
+    const shape = el.getAttribute('data-shape');
+    if (shape === 'round' || shape === 'square' || shape === 'capsule') {
+      avatarCfg.eyeShape = shape;
+      document.querySelectorAll('#cfg-eye-shape .shape-swatch').forEach((s) => s.classList.remove('active'));
+      el.classList.add('active');
+      applyAvatarConfig(avatarCfg);
+      saveAvatarConfig(avatarCfg);
+    }
+  });
+});
 
 // tono libre — color pickers nativos: el cuerpo deriva su sombra automaticamente
 // (lo = hi oscurecido 35%, el gradiente siempre coherente sin pensar en pares)
