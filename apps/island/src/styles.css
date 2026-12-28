@@ -1072,3 +1072,53 @@ button:active { transform: scale(0.94) !important; }
   box-shadow: none;
 }
 #island.minimized::before { display: none; }
+
+/* ---------- scrollbars prohibidas — siempre ----------
+   el scroll funciona, la barra jamas se asoma */
+* {
+  scrollbar-width: none; /* firefox */
+  -ms-overflow-style: none; /* edge legacy */
+}
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* ---------- ventana nativa de configuracion ----------
+   la misma SPA en modo ?config: panel opaco de ventana, sin isla */
+body.config-window {
+  background: #0d0d16;
+}
+body.config-window #island {
+  width: 100%;
+  min-height: 100vh;
+  border-radius: 0;
+  border: none;
+  background: #0d0d16;
+  backdrop-filter: none;
+  box-shadow: none;
+  animation: none;
+  padding: 18px 20px;
+}
+body.config-window #topbar,
+body.config-window #stage,
+body.config-window #view-tray,
+body.config-window #conn-status { display: none; }
+body.config-window #view-config {
+  display: block;
+  padding: 8px 4px;
+}
+body.config-window .cfg-title {
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+body.config-window .cfg-row label {
+  width: 120px;
+  font-size: 12px;
+}
+body.config-window .swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}

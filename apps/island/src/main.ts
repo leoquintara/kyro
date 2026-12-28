@@ -545,7 +545,20 @@ function showView(name: 'tray' | 'config'): void {
   document.getElementById('nav-config')?.classList.toggle('active', name === 'config');
 }
 document.getElementById('nav-tray')?.addEventListener('click', () => showView('tray'));
-document.getElementById('nav-config')?.addEventListener('click', () => showView('config'));
+
+// la configuracion es una VENTANA NATIVA separada — la isla es para juzgar,
+// no para administrar. el modo ?config renderiza solo el panel en la ventana nueva
+const isConfigWindow = new URLSearchParams(window.location.search).has('config');
+if (isConfigWindow) {
+  document.body.classList.add('config-window');
+  document.getElementById('view-config')?.removeAttribute('hidden');
+}
+document.getElementById('nav-config')?.addEventListener('click', () => {
+  if (isConfigWindow) return;
+  import('@tauri-apps/api/core')
+    .then(({ invoke }) => invoke('open_config_window'))
+    .catch(() => showView('config')); // fuera de tauri (demo) — fallback inline
+});
 
 // ---------- personalizacion del guardian — el guardian es tuyo ----------
 interface AvatarConfig {

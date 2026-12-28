@@ -3,6 +3,7 @@
 // daemon con permisos solo-usuario; la isla corre como el mismo usuario.
 
 use serde::Serialize;
+use tauri::Manager;
 use std::fs;
 
 #[derive(Serialize)]
@@ -26,6 +27,22 @@ fn data_dir() -> std::path::PathBuf {
 /// una ventana transparente captura clicks aunque el contenido visual sea
 /// una pill pequeña. La única cura real: la ventana OS ES del tamaño de lo
 /// visible. Re-centra horizontal manteniendo y fija (top-center estilo isla).
+#[tauri::command]
+fn open_config_window(app: tauri::AppHandle) -> Result<(), String> {
+    // una sola ventana de config — si ya existe, se enfoca
+    if let Some(win) = app.get_webview_window("config") {
+        win.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "config", tauri::WebviewUrl::App("/?config".into()))
+        .title("kyro — configuración")
+        .inner_size(500.0, 660.0)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 fn resize_island(window: tauri::WebviewWindow, width: u32, height: u32) -> Result<(), String> {
     let scale = window.scale_factor().map_err(|e| e.to_string())?;
@@ -64,7 +81,7 @@ fn daemon_auth() -> Result<DaemonAuth, String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![daemon_auth, resize_island])
+        .invoke_handler(tauri::generate_handler![daemon_auth, resize_island, open_config_window])
         .setup(|app| {
             // top-center horizontal — estilo Dynamic Island. La ventana flota
             // centrada arriba; el usuario puede arrastrarla desde la cabecera.
