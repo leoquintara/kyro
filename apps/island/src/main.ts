@@ -333,6 +333,10 @@ function setConn(state: 'ok' | 'off' | 'idle'): void {
 const isDemo = new URLSearchParams(location.search).has('demo');
 
 // F13 — presencia: dots de agentes activos en la cabecera
+function afterRenderHook(): void {
+  evalDormant();
+}
+
 async function refreshPresence(): Promise<void> {
   if (!decide.agents) return;
   const agents = await decide.agents();
@@ -390,9 +394,13 @@ async function boot(): Promise<void> {
     },
   });
   decide = client;
-  void client.connect();
-  void refreshPresence();
-  setInterval(() => void refreshPresence(), 30_000);
+  if (!isConfigWindow) {
+    // la ventana de config es administracion local: sin SSE, sin sondeo de
+    // presencia — cero red, cero consumo permanente
+    void client.connect();
+    void refreshPresence();
+    setInterval(() => void refreshPresence(), 30_000);
+  }
 }
 
 // ---------- minimizado automático ----------
@@ -405,9 +413,21 @@ let minimized = false;
 let miniTimer: ReturnType<typeof setTimeout> | null = null;
 let hovering = false;
 
+function evalDormant(): void {
+  const island = document.getElementById('island');
+  if (!island) return;
+  const minimized = island.classList.contains('minimized');
+  const pendientes = document.getElementById('tray')?.childElementCount ?? 0;
+  // dormida = minimizada, sin pendientes y sin mouse encima — consumo cero:
+  // ni un frame de animacion, ni un sondeo, ni un parpadeo. despierta con
+  // hover, con un item nuevo o al expandirse
+  island.classList.toggle('dormant', minimized && pendientes === 0 && !hovering);
+}
+
 function applyMini(state: boolean): void {
   minimized = state;
   document.getElementById('island')?.classList.toggle('minimized', state);
+  evalDormant();
 }
 
 let evalMini = function (): void {
@@ -438,10 +458,12 @@ const islandEl = document.getElementById('island');
 islandEl?.addEventListener('mouseenter', () => {
   hovering = true;
   applyMini(false);
+  evalDormant();
 });
 islandEl?.addEventListener('mouseleave', () => {
   hovering = false;
   evalMini();
+  evalDormant();
 });
 
 document.getElementById('mini-btn')?.addEventListener('click', () => {
@@ -517,13 +539,16 @@ evalMini = function (): void {
 
   // parpadeo orgánico — 2.2 a 6.5s entre parpadeos, doble parpadeo ocasional
   function blink(): void {
-    eyes.forEach((e) => e.classList.add('blink'));
-    setTimeout(() => eyes.forEach((e) => e.classList.remove('blink')), 140);
-    if (Math.random() < 0.18) {
-      setTimeout(() => {
-        eyes.forEach((e) => e.classList.add('blink'));
-        setTimeout(() => eyes.forEach((e) => e.classList.remove('blink')), 140);
-      }, 260);
+    // dormido: ni un frame — el timer reagenda igual (despreciable), la animación no
+    if (!document.getElementById('island')?.classList.contains('dormant')) {
+      eyes.forEach((e) => e.classList.add('blink'));
+      setTimeout(() => eyes.forEach((e) => e.classList.remove('blink')), 140);
+      if (Math.random() < 0.18) {
+        setTimeout(() => {
+          eyes.forEach((e) => e.classList.add('blink'));
+          setTimeout(() => eyes.forEach((e) => e.classList.remove('blink')), 140);
+        }, 260);
+      }
     }
     setTimeout(blink, 2200 + Math.random() * 4300);
   }

@@ -1121,3 +1121,15 @@ body.config-window .swatch {
   height: 30px;
   border-radius: 9px;
 }
+
+/* ---------- dormant: consumo cero — regla global ----------
+   cuando la isla duerme (minimizada, sin pendientes, sin mouse) TODA
+   animacion infinita se pausa: ni un frame del compositor. despertar es
+   instantaneo porque las animaciones reanudan donde estaban */
+#island.dormant #avatar,
+#island.dormant #conn-dot,
+#island.dormant .dot,
+#island.dormant .shimmer,
+#island.dormant [class*='pulse'] {
+  animation-play-state: paused !important;
+}

@@ -67,3 +67,15 @@ yarn format      # prettier antes de commit
   `exactOptionalPropertyTypes` y `noUncheckedIndexedAccess`.
 - Packages sin build step: consumir TS source directo.
 - vitest para tests, junto al código (`src/*.test.ts`).
+
+
+## Regla global de rendimiento
+
+**0% de consumo cuando la isla no está activa es ley permanente** — el estándar de Coucou ("0 % CPU when the island is hidden") adoptado como regla del proyecto:
+
+- Toda animación infinita debe pausarse en estado `dormant` (minimizada + sin pendientes + sin hover). Revisar `#island.dormant` en styles.css antes de añadir cualquier `@keyframes` nuevo: si corre siempre, entra en la lista de pausa
+- Nada de polling agresivo: sondeos mínimos de 30s y solo en la superficie que los necesita (la ventana de config no conecta al daemon en absoluto)
+- `mousemove` y eventos de alta frecuencia siempre con throttle rAF
+- `backdrop-filter` no se usa en la ventana real: no hay nada detrás dentro del webview — es costo de compositor sin beneficio
+- Ventanas ocultas no gastan: cerrar = ocultar (playbook Coucou), y las páginas ocultas no deben correr timers de animación
+- Medir antes de creer: CPU en idle se valida con PowerShell Get-Process en cualquier PR que toque la isla
