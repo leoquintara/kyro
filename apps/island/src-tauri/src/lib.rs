@@ -78,6 +78,17 @@ pub fn run() {
                     });
                     let x = (screen.width as i32 - win_size.width as i32) / 2;
                     win.set_position(tauri::PhysicalPosition { x, y: 0 }).ok();
+        // acrylic nativo — el CSS backdrop-filter NO puede difuminar el
+        // escritorio: el webview solo muestrea sus propios pixeles. el blur
+        // real del vidrio lo hace el compositor de windows (DWM)
+        win.set_effects(tauri::utils::config::WindowEffectsConfig {
+            effects: vec![tauri::utils::WindowEffect::Acrylic],
+            state: None,
+            radius: None,
+            color: None,
+            interactive: false,
+        })
+        .ok();
                 }
             }
             Ok(())

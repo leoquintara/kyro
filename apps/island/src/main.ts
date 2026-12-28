@@ -631,6 +631,26 @@ function wireSlider(id: string, key: 'eyeSize' | 'eyeGap' | 'roundness'): void {
     saveAvatarConfig(avatarCfg);
   });
 }
+// intensidad del vidrio — alpha del tinte sobre el blur nativo de windows
+function applyGlass(alpha: number): void {
+  document.getElementById('island')?.style.setProperty('--glass-alpha', String(alpha));
+}
+const glassInput = document.getElementById('cfg-glass') as HTMLInputElement | null;
+let glassAlpha = 0.34;
+try {
+  const raw = localStorage.getItem('kyro-glass');
+  if (raw) glassAlpha = parseFloat(raw);
+} catch { /* sin storage — default */ }
+applyGlass(glassAlpha);
+if (glassInput) {
+  glassInput.value = String(glassAlpha);
+  glassInput.addEventListener('input', () => {
+    glassAlpha = parseFloat(glassInput.value);
+    applyGlass(glassAlpha);
+    try { localStorage.setItem('kyro-glass', String(glassAlpha)); } catch { /* sesion */ }
+  });
+}
+
 wireSlider('cfg-eye-size', 'eyeSize');
 wireSlider('cfg-eye-gap', 'eyeGap');
 wireSlider('cfg-roundness', 'roundness');

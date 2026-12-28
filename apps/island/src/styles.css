@@ -1032,7 +1032,7 @@ button:active { transform: scale(0.94) !important; }
   background:
     radial-gradient(300px 120px at 20% -10%, rgba(25, 139, 248, 0.1), transparent 70%),
     radial-gradient(260px 110px at 85% 110%, rgba(0, 214, 212, 0.07), transparent 70%),
-    rgba(13, 13, 22, 0.52);
+    rgba(13, 13, 22, var(--glass-alpha, 0.34));
   backdrop-filter: blur(28px) saturate(1.8) brightness(1.12);
   -webkit-backdrop-filter: blur(28px) saturate(1.8) brightness(1.12);
   border: 1px solid rgba(255, 255, 255, 0.13);
