@@ -869,3 +869,7 @@ button:active { transform: scale(0.94) !important; }
 #avatar #mouth {
   filter: drop-shadow(0 0 2px rgba(79, 252, 239, 0.7));
 }
+
+/* ---------- simpleza radical — sin glows: la vida viene del movimiento ---------- */
+#avatar .pupil { filter: none; }
+#avatar #mouth { filter: none; }
