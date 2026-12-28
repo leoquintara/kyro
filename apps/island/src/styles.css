@@ -1722,3 +1722,7 @@ body.config-window .cfg-row.toggle-row {
   color: #8ef0c0;
 }
 #hub-nav { display: flex; flex-direction: column; }
+
+.cfg-save { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.cfg-save .save-check { opacity: 0; width: 0; transition: opacity 0.2s ease; }
+.cfg-save.saved .save-check { opacity: 1; width: 13px; }

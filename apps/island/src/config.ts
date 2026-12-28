@@ -49,10 +49,8 @@ if (saveBtn) {
     if ('__TAURI_INTERNALS__' in window) {
       import('@tauri-apps/api/event').then((m) => void m.emit('kyro-cfg-changed', {})).catch(() => undefined);
     }
-    saveBtn.textContent = 'guardado ✓';
     saveBtn.classList.add('saved');
     setTimeout(() => {
-      saveBtn.textContent = 'guardar configuración';
       saveBtn.classList.remove('saved');
     }, 1600);
   });
