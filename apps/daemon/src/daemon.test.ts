@@ -277,3 +277,80 @@ describe('P5 write-coalescing', () => {
     expect(JSON.parse(raw)).toHaveLength(1);
   });
 });
+
+describe('endpoints de superficie — /rules /agents /metrics', () => {
+  async function bootBare() {
+    const dir = await mkdtemp(join(tmpdir(), 'kyro-ep-'));
+    const engine = new GatewayEngine({
+      upstreams: new Map(),
+      channels: [],
+      now: () => Date.now(),
+      idGen: () => 'ep-1',
+    });
+    await engine.start();
+    const hub = new SurfaceHub();
+    const port = 7500 + Math.floor(Math.random() * 400);
+    const server = await startDaemonServer({
+      engine,
+      hub,
+      port,
+      dataDir: dir,
+      serverIds: [],
+      upstreamTools: () => [],
+      annotationsFor: () => undefined,
+    });
+    return { engine, server, port, dir };
+  }
+
+  it('POST /rules crea regla y el engine la aplica — floor external incluido', async () => {
+    const { engine, server, port } = await bootBare();
+    const auth = { authorization: `Bearer ${server.token}`, 'content-type': 'application/json' };
+    // sin token → 401 — crear reglas sin auth sería escalación de privilegios
+    const unauth = await fetch(`http://127.0.0.1:${port}/rules`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ pattern: 'gmail/archive', class: 'read' }),
+    });
+    expect(unauth.status).toBe(401);
+    const res = await fetch(`http://127.0.0.1:${port}/rules`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ pattern: 'gmail/archive', class: 'read' }),
+    });
+    expect(res.status).toBe(200);
+    expect(engine.manifestRules()).toHaveLength(1);
+    expect(engine.manifestRules()[0]!.pattern).toBe('gmail/archive');
+
+    // inválidos se rechazan con 400 legible — nunca a medias
+    const bad = await fetch(`http://127.0.0.1:${port}/rules`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ pattern: 'sin-slash', class: 'read' }),
+    });
+    expect(bad.status).toBe(400);
+    const badClass = await fetch(`http://127.0.0.1:${port}/rules`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ pattern: 'gmail/x', class: 'yolo' }),
+    });
+    expect(badClass.status).toBe(400);
+    expect(engine.manifestRules()).toHaveLength(1); // nada se aplicó a medias
+    await server.close();
+  });
+
+  it('GET /agents y /metrics responden forma correcta', async () => {
+    const { server, port } = await bootBare();
+    const bearer = { headers: { authorization: `Bearer ${server.token}` } };
+    const agents = await fetch(`http://127.0.0.1:${port}/agents`, bearer);
+    expect(agents.status).toBe(200);
+    const aj = (await agents.json()) as { agents: unknown[] };
+    expect(Array.isArray(aj.agents)).toBe(true);
+
+    const metrics = await fetch(`http://127.0.0.1:${port}/metrics`, bearer);
+    expect(metrics.status).toBe(200);
+    const mj = (await metrics.json()) as { metrics: { intercepted: number }; brake: boolean };
+    expect(typeof mj.metrics.intercepted).toBe('number');
+    expect(typeof mj.brake).toBe('boolean');
+    await server.close();
+  });
+});

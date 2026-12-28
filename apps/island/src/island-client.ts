@@ -155,6 +155,27 @@ export class IslandClient {
     });
   }
 
+  /// F11 — crear regla de manifiesto en caliente: la política aprende
+  /// desde la card que retuvo la acción. Persiste en el config del daemon.
+  async addRule(
+    pattern: string,
+    riskClass: 'read' | 'reversible' | 'irreversible' | 'external',
+  ): Promise<boolean> {
+    try {
+      const res = await this.fetchFn(`${this.opts.baseUrl}/rules`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${this.opts.token}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ pattern, class: riskClass }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   /// F3 — posponer: el item vuelve a pending tras durationMs
   async snooze(itemId: string, durationMs: number): Promise<DecideResult> {
     return this.decide({ v: 1, type: 'snooze', id: itemId, durationMs });

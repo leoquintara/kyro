@@ -32,6 +32,10 @@ function expiryText(ts?: number): string | null {
 // ---- estado de UI ----
 
 interface DecideLike {
+  addRule?: (
+    pattern: string,
+    riskClass: 'read' | 'reversible' | 'irreversible' | 'external',
+  ) => unknown;
   approve: (id: string) => unknown;
   approveEdited?: (id: string, args: Record<string, unknown>) => unknown;
   deny: (id: string, note?: string) => unknown;
@@ -45,6 +49,7 @@ let decide: DecideLike = { approve: () => undefined, deny: () => undefined };
 const editingItems = new Set<string>();
 const denyMenuFor = new Set<string>();
 const snoozeMenuFor = new Set<string>();
+const ruleMenuFor = new Set<string>();
 let braking = false;
 let currentItems: ActionableItem[] = [];
 
@@ -234,6 +239,32 @@ function renderCard(parent: HTMLElement, item: ApprovalItem): void {
       render(currentItems);
     };
     actions.appendChild(cancelSnooze);
+  } else if (ruleMenuFor.has(item.id)) {
+    // F11 — la política aprende desde la card: la clase elegida se persiste
+    // en el config vía POST /rules. Futuras interceptaciones de esta tool se
+    // clasifican con la palabra del usuario (floor: external jamás baja).
+    const pattern = `${item.origin.server}/${item.origin.tool}`;
+    const CLASSES: Array<{ cls: 'read' | 'reversible' | 'irreversible'; hint: string }> = [
+      { cls: 'read', hint: 'solo lectura — pasa siempre' },
+      { cls: 'reversible', hint: 'ejecutable — notice de transparencia' },
+      { cls: 'irreversible', hint: 'siempre retener' },
+    ];
+    for (const { cls, hint } of CLASSES) {
+      const clsBtn = el('button', `chip rule-${cls}`, cls) as HTMLButtonElement;
+      clsBtn.title = `${hint} — regla para ${pattern}`;
+      clsBtn.onclick = () => {
+        ruleMenuFor.delete(item.id);
+        void decide.addRule?.(pattern, cls);
+        render(currentItems);
+      };
+      actions.appendChild(clsBtn);
+    }
+    const cancelRule = el('button', 'chip ghost', '×') as HTMLButtonElement;
+    cancelRule.onclick = () => {
+      ruleMenuFor.delete(item.id);
+      render(currentItems);
+    };
+    actions.appendChild(cancelRule);
   } else {
     const approveBtn = el('button', 'approve', 'Aprobar') as HTMLButtonElement;
     approveBtn.accessKey = 'a';
@@ -268,6 +299,16 @@ function renderCard(parent: HTMLElement, item: ApprovalItem): void {
         render(currentItems);
       };
       actions.appendChild(editBtn);
+    }
+
+    if (decide.addRule) {
+      const ruleBtn = el('button', 'edit', 'Regla') as HTMLButtonElement;
+      ruleBtn.title = 'Clasificar esta tool — la membrana aprende tu criterio y lo persiste';
+      ruleBtn.onclick = () => {
+        ruleMenuFor.add(item.id);
+        render(currentItems);
+      };
+      actions.appendChild(ruleBtn);
     }
 
     if (decide.grant && item.riskClass !== 'external') {
@@ -312,6 +353,7 @@ async function boot(): Promise<void> {
     document.body.classList.add('demo');
     setConn('ok');
     decide = {
+      addRule: (pattern, cls) => console.log('demo addRule', pattern, cls),
       approve: (id) => console.log('demo approve', id),
       approveEdited: (id, args) => console.log('demo approveEdited', id, args),
       deny: (id, note) => console.log('demo deny', id, note),

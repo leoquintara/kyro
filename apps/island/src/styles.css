@@ -641,3 +641,17 @@ button.xs {
   border-color: rgba(0, 214, 212, 0.4);
   box-shadow: 0 0 8px rgba(0, 214, 212, 0.25);
 }
+
+/* ---------- F11 chips de regla ---------- */
+.chip.rule-read {
+  border-color: var(--green);
+  color: var(--green);
+}
+.chip.rule-reversible {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.chip.rule-irreversible {
+  border-color: var(--amber);
+  color: var(--amber);
+}
