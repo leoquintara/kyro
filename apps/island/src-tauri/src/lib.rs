@@ -131,6 +131,32 @@ pub fn run() {
                     win.set_position(tauri::PhysicalPosition { x, y: 6 }).ok();
 
                 }
+
+                // tracking global del cursor — los ojos del guardian siguen al
+                // usuario por todo el escritorio. en windows cursor_position()
+                // usa GetCursorPos: coordenadas validas incluso fuera de la
+                // ventana (limitacion estructural del webview: mousemove solo
+                // existe dentro). emite solo cuando hay movimiento real:
+                // cursor quieto = cero eventos = consumo cero, la regla global
+                // se cumple por construccion y no por vigilancia.
+                {
+                    use tauri::Emitter;
+                    let tracker = win.clone();
+                    std::thread::spawn(move || {
+                        let mut last: (i32, i32) = (i32::MIN, i32::MIN);
+                        loop {
+                            if let Ok(pos) = tracker.cursor_position() {
+                                let xi = pos.x as i32;
+                                let yi = pos.y as i32;
+                                if (xi - last.0).abs() + (yi - last.1).abs() > 2 {
+                                    last = (xi, yi);
+                                    let _ = tracker.emit("guardian-cursor", [pos.x, pos.y]);
+                                }
+                            }
+                            std::thread::sleep(std::time::Duration::from_millis(33));
+                        }
+                    });
+                }
             }
             Ok(())
         })

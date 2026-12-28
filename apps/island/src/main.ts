@@ -573,21 +573,56 @@ evalMini = function (): void {
   // total de la forma interna (circle, rect, path): el avatar puede evolucionar
   // rAF throttle: mousemove dispara hasta 125hz y cada evento tocaba estilo —
   // jank garantizado. ahora el evento solo registra; un frame aplica una vez
-  let pendingX = 0;
-  let pendingY = 0;
-  let rafId = 0;
-  document.addEventListener('mousemove', (e) => {
-    const cx = window.innerWidth / 2;
-    const cy = 40; // la isla vive arriba
-    pendingX = Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2)));
-    pendingY = Math.max(-1, Math.min(1, (e.clientY - cy) / 500));
-    if (rafId) return;
-    rafId = requestAnimationFrame(() => {
-      rafId = 0;
-      eyes.forEach((g) => {
-        g.style.transform = `translate(${pendingX * 1.1}px, ${pendingY * 0.8}px)`;
-      });
+  // seguimiento con inercia — el objetivo lo fija el evento, la pupila
+  // interpola hacia el con lag organico. la convergencia se auto-detiene:
+  // cursor quieto = cero frames consumidos, la regla global por construccion
+  let targetX = 0;
+  let targetY = 0;
+  let curX = 0;
+  let curY = 0;
+  let lerpId = 0;
+  function paintEyes(): void {
+    eyes.forEach((g) => {
+      g.style.transform = `translate(${curX * 1.1}px, ${curY * 0.8}px)`;
     });
+  }
+  function lerpTick(): void {
+    curX += (targetX - curX) * 0.16;
+    curY += (targetY - curY) * 0.16;
+    paintEyes();
+    if (Math.abs(targetX - curX) + Math.abs(targetY - curY) > 0.012) {
+      lerpId = requestAnimationFrame(lerpTick);
+    } else {
+      lerpId = 0;
+      curX = targetX;
+      curY = targetY;
+      paintEyes();
+    }
+  }
+  function wakeLerp(): void {
+    if (!lerpId) lerpId = requestAnimationFrame(lerpTick);
+  }
+  // fuente primaria: tracking nativo global — el cursor en cualquier parte
+  // del escritorio, emitido por rust. coords window-relative del evento
+  interface TauriEventApi { listen: (ev: string, cb: (e: { payload: [number, number] }) => void) => Promise<unknown> }
+  const tauriEvent = (window as { __TAURI__?: { event?: TauriEventApi } }).__TAURI__?.event;
+  if (tauriEvent) {
+    void tauriEvent.listen('guardian-cursor', (e) => {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight / 2;
+      targetX = Math.max(-1, Math.min(1, (e.payload[0] - cx) / 480));
+      targetY = Math.max(-1, Math.min(1, (e.payload[1] - cy) / 380));
+      wakeLerp();
+    });
+  }
+  // fallback browser/demo: mousemove clasico dentro de la ventana
+  document.addEventListener('mousemove', (e) => {
+    if (tauriEvent) return; // en la ventana nativa manda el tracking global
+    const cx = window.innerWidth / 2;
+    const cy = 40;
+    targetX = Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2)));
+    targetY = Math.max(-1, Math.min(1, (e.clientY - cy) / 500));
+    wakeLerp();
   });
 
   // parpadeo orgánico — 2.2 a 6.5s entre parpadeos, doble parpadeo ocasional
