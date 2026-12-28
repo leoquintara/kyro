@@ -1673,7 +1673,8 @@ body.config-window .cfg-row.toggle-row {
    donde el drop-shadow del resplandor puede pintarse sin cortarse.
    administrable desde config — mas padding = glow mas amplio visible */
 #island {
-  margin: 0 !important;
+  margin-top: 0;
+  margin-bottom: 0;
   padding: var(--glow-room, 10px);
   box-sizing: border-box;
 }
