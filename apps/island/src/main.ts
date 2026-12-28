@@ -604,20 +604,29 @@ evalMini = function (): void {
   }
   // fuente primaria: tracking nativo global — el cursor en cualquier parte
   // del escritorio, emitido por rust. coords window-relative del evento
-  interface TauriEventApi { listen: (ev: string, cb: (e: { payload: [number, number] }) => void) => Promise<unknown> }
-  const tauriEvent = (window as { __TAURI__?: { event?: TauriEventApi } }).__TAURI__?.event;
-  if (tauriEvent) {
-    void tauriEvent.listen('guardian-cursor', (e) => {
-      const cx = window.innerWidth / 2;
-      const cy = window.innerHeight / 2;
-      targetX = Math.max(-1, Math.min(1, (e.payload[0] - cx) / 480));
-      targetY = Math.max(-1, Math.min(1, (e.payload[1] - cy) / 380));
-      wakeLerp();
+  // el runtime de tauri 2 NO inyecta window.__TAURI__ salvo flag — el patron
+  // correcto es el mismo del invoke: dynamic import del paquete npm
+  // guard: solo en runtime tauri real — internals existe solo en la ventana
+  // nativa, en browser el import resolveria pero listen jamas dispararia
+  let nativeTracking = false;
+  const hasTauriRuntime = '__TAURI_INTERNALS__' in window;
+  if (hasTauriRuntime) import('@tauri-apps/api/event')
+    .then((mod) => {
+      nativeTracking = true;
+      void mod.listen<[number, number]>('guardian-cursor', (e) => {
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        targetX = Math.max(-1, Math.min(1, (e.payload[0] - cx) / 480));
+        targetY = Math.max(-1, Math.min(1, (e.payload[1] - cy) / 380));
+        wakeLerp();
+      });
+    })
+    .catch(() => {
+      // browser/demo sin runtime — queda el fallback mousemove
     });
-  }
   // fallback browser/demo: mousemove clasico dentro de la ventana
   document.addEventListener('mousemove', (e) => {
-    if (tauriEvent) return; // en la ventana nativa manda el tracking global
+    if (nativeTracking) return; // en la ventana nativa manda el tracking global
     const cx = window.innerWidth / 2;
     const cy = 40;
     targetX = Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2)));

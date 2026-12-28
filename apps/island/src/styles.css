@@ -812,6 +812,10 @@ button:active { transform: scale(0.94) !important; }
 #island.minimized #avatar {
   width: 34px;
   height: 34px;
+  /* la ventana os se dimensiona al contenido: sin margen el drop-shadow
+     del resplandor se pinta fuera del layout box y el webview lo corta —
+     el margen transparente le da al glow su espacio de respiracion */
+  margin: 7px;
   animation: breathe 3.8s ease-in-out infinite;
 }
 #island.minimized #presence,
@@ -1659,3 +1663,6 @@ body.config-window .cfg-row.toggle-row {
   grid-template-columns: 1fr auto;
   align-items: center;
 }
+
+/* glow room en cualquier modo — la sombra no se corta nunca */
+#avatar { margin: 4px; }
