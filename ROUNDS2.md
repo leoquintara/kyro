@@ -63,3 +63,32 @@ sola. Las de performance exigen benchmark antes/después — sin número no hay 
 ## Estado
 
 ⏳ programa diseñado — ejecución arranca en sesión fresca (contexto completo)
+
+---
+
+## Estado de ejecución — sesión 2 (verificable en tests)
+
+### Completadas ✅
+
+- **F3 snooze** — decision `snooze` (1min-7d), items duermen y despiertan a pending vía sweep. El anti-rancio NO se congela dormido: expirar manda sobre despertar. Tests: `r2b-features.test.ts`.
+- **F10 reglas calientes + floor external** — overlay de manifiesto en runtime, `POST /rules` persiste al config. **Fix de seguridad alineado con spec**: tools `openWorldHint` jamás pasan directo — ni manifiesto ni overlay pueden de-escalarlos (el floor es estructural, no paranoico). Testado explícitamente.
+- **F13 presencia** — `engine.listAgents()`, `GET /agents`, dots de agentes en la cabecera de la isla (activos <10min).
+- **F19 métricas** — contadores de la membrana (intercepted/held/passed/executed/denied/snoozed/expired/grantExecutions/mismatches), `GET /metrics` con estado del freno.
+- **P1 evicción** — terminales por encima de `terminalCap` salen con `remove` broadcasteado por el bus (persistencia y superficies se enteran por la vía correcta). Pending JAMÁS se evicta. Testado.
+- **P9 cache tools/list** — TTL 30s en el servidor downstream. Bench: **1005× más rápido** en hit vs rebuild (200 tools agregadas).
+- **F2 batch decisions** — aprobar/denegar en lote desde headers de grupo (cada item verificado individualmente — exactly-once por item).
+- **F4 burst grouping** — 2+ pendientes del mismo agente se agrupan bajo header de sesión con acciones de lote. La bandeja muestra propósitos, no items sueltos.
+- **F5 quick-chips** — denegar abre chips estructurados (tono/timing/destinatario/contenido) + custom: la denegación enseña al agente sin fricción de tecleo.
+- **F9 risk heat** — borde izquierdo de la card coloreado por riskClass: rojo external, amber irreversible, green reversible. La clase se lee antes que el texto.
+
+### Skip deliberado 🚫
+
+- **P8 cache de clasificación** — medido el costo real: 2 lookups de hash por interceptación. Cachearlo es over-engineering con riesgo de stale-policy. El presupuesto fue a P1/P9 que sí importan. Documentado para no re-proponerlo.
+
+### Pendientes ⏳ (cola prioritaria)
+
+- F11 reglas desde la isla (UI para crear overlay rules — el endpoint ya existe)
+- F12 snooze inteligente (snooze-until-event: despertar cuando llegue respuesta/ventana)
+- F16 horario de quietud, F18 notificaciones nativas de urgencia
+- P2/P4/P6/P7/P10 serie perf restante
+- F14/F20 y el resto del programa R2

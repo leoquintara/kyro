@@ -53,7 +53,21 @@ const META_TOOLS = [
 export function createKyroServer(opts: KyroServerOptions): Server {
   const server = new Server({ name: 'kyro', version: '0.1.0' }, { capabilities: { tools: {} } });
 
+  // P9 — cache del catálogo agregado con TTL. tools/list puede ser llamado
+  // repetidamente por el agente y la lista solo cambia cuando cambian los
+  // upstreams (evento raro en operación). 30s: suficientemente fresco para
+  // upstreams recién conectados, suficientemente barato para no importar.
+  const TOOLS_CACHE_TTL_MS = 30_000;
+  let toolsCache: {
+    at: number;
+    tools: Array<{ name: string; description: string; inputSchema: object }>;
+  } | null = null;
+
   server.setRequestHandler(ListToolsRequestSchema, async (_req, _extra) => {
+    const now = Date.now();
+    if (toolsCache && now - toolsCache.at < TOOLS_CACHE_TTL_MS) {
+      return { tools: toolsCache.tools };
+    }
     // las tools upstream expuestas se derivan de los servers registrados en
     // el engine — el lookup las nombra sin namespace y aquí se namespacean
     const tools: Array<{ name: string; description: string; inputSchema: object }> = [
@@ -68,6 +82,7 @@ export function createKyroServer(opts: KyroServerOptions): Server {
         });
       }
     }
+    toolsCache = { at: now, tools };
     return { tools };
   });
 
