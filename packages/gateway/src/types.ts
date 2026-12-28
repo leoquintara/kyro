@@ -121,7 +121,16 @@ export interface AuditEntry {
     | 'acknowledged'
     | 'dismissed'
     | 'fingerprint_mismatch'
-    | 'policy_error';
+    | 'policy_error'
+    | 'executed_edited'
+    | 'grant_executed'
+    | 'grant_registered'
+    | 'grant_denied_external'
+    | 'brake_engaged'
+    | 'brake_released';
+  /// metadata adicional — jamás contenido de payload. En executed_edited:
+  /// fingerprints de original y editado + keys mutadas.
+  detail?: string | undefined;
   itemId?: string | undefined;
   agent?: string | undefined;
   server?: string | undefined;

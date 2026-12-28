@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { GatewayEngine } from './engine';
 import type { AuditEntry, Channel, UpstreamConnection } from './types';
-import type { ActionableItem, SurfaceEvent } from '@kyro/protocol';
+import type { ActionableItem, ApprovalItem, SurfaceEvent } from '@kyro/protocol';
 import { fingerprintPayload, parseActionableItem, parseDecisionMessage } from '@kyro/protocol';
 
 class MockUpstream implements UpstreamConnection {
@@ -91,7 +91,12 @@ describe('stress multi-agente concurrente', () => {
         openWorldHint: true,
       },
     );
-    const item = channel.upsertedItems().find((i) => i.id === (r as { itemId: string }).itemId)!;
+    const item = channel
+      .upsertedItems()
+      .find(
+        (i): i is ApprovalItem =>
+          i.mode === 'approval' && i.id === (r as { itemId: string }).itemId,
+      )!;
     const resolutions = await Promise.all(
       Array.from({ length: 20 }, (_, ch) =>
         engine.resolve(
@@ -116,7 +121,12 @@ describe('fuzz TOCTOU — mutación de argumentos post-retención', () => {
       const r = await engine.intercept('openclaw', 'gmail__send_message', args, {
         openWorldHint: true,
       });
-      const item = channel.upsertedItems().find((x) => x.id === (r as { itemId: string }).itemId)!;
+      const item = channel
+        .upsertedItems()
+        .find(
+          (x): x is ApprovalItem =>
+            x.mode === 'approval' && x.id === (r as { itemId: string }).itemId,
+        )!;
       // simulación del ataque: el humano aprobó X pero el payload retenido es Y
       const mutated = { ...args };
       const keys = Object.keys(mutated);

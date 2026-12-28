@@ -18,7 +18,26 @@ function rotr(x: number, n: number): number {
   return ((x >>> n) | (x << (32 - n))) >>> 0;
 }
 
+// P3 — memoización acotada: los payloads se repiten (reintentos del agente,
+// dedup keys), y el hash es función pura. FIFO eviction a 10k entradas —
+// acotado en memoria, sin invalidación compleja.
+const memo = new Map<string, string>();
+const MEMO_CAP = 10_000;
+
 export function sha256Hex(message: string): string {
+  const hit = memo.get(message);
+  if (hit !== undefined) return hit;
+  const result = sha256HexRaw(message);
+  if (memo.size >= MEMO_CAP) {
+    // FIFO: el más viejo muere — los payloads calientes se re-hashean barato
+    const oldest = memo.keys().next().value;
+    if (oldest !== undefined) memo.delete(oldest);
+  }
+  memo.set(message, result);
+  return result;
+}
+
+function sha256HexRaw(message: string): string {
   const bytes = new TextEncoder().encode(message);
   const bitLen = bytes.length * 8;
   const padded = Math.ceil((bytes.length + 9) / 64) * 64;

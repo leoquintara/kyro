@@ -115,7 +115,7 @@ describe('persistencia fail-closed', () => {
 
   it('el canal de persistencia escribe atómico y el archivo es válido', async () => {
     const path = defaultItemsPath(dir);
-    const ch = new PersistenceChannel(path);
+    const ch = new PersistenceChannel(path, 0);
     await ch.publish({ v: 1, type: 'upsert', item: approvalItem('pending') as never });
     const loaded = await loadPersistedItems(path);
     expect(loaded).toHaveLength(1);
@@ -244,3 +244,36 @@ async function waitForUpsert(_itemId: string): Promise<string> {
   // payload conocido porque dedup colapsa: recomputar es equivalente
   return fingerprintPayload({ server: 'mock', tool: 'send_message', arguments: { to: 'x@y.com' } });
 }
+
+// ---- P5 write-coalescing — contrato ejecutable ----
+
+describe('P5 write-coalescing', () => {
+  it('ráfaga de upserts colapsa en escritura diferida válida', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'kyro-p5-'));
+    const file = join(dir, 'items.json');
+    const channel = new PersistenceChannel(file, 60); // 60ms de ventana
+    channel.seed([]);
+    const mk = (id: string) => approvalItem('pending') && { ...approvalItem('pending'), id };
+    // ráfaga de 20 upserts — en modo inmediato serían 20 escrituras
+    for (let i = 0; i < 20; i++) {
+      await channel.publish({ v: 1, type: 'upsert', item: mk(`burst-${i}`) as never });
+    }
+    // inmediatamente después — quizá aún no escribió (la ventana no cerró)
+    await new Promise((r) => setTimeout(r, 200)); // ventana cerrada
+    const raw = await readFile(file, 'utf8');
+    const items = JSON.parse(raw) as Array<{ id: string }>;
+    expect(items).toHaveLength(20); // todo el estado final persistido
+    await channel.stop();
+  });
+
+  it('stop nunca muere con dirty sin escribir', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'kyro-p5-'));
+    const file = join(dir, 'items2.json');
+    const channel = new PersistenceChannel(file, 60_000); // ventana enorme
+    channel.seed([]);
+    await channel.publish({ v: 1, type: 'upsert', item: approvalItem('pending') as never });
+    await channel.stop(); // debe flushear aunque la ventana no cerró
+    const raw = await readFile(file, 'utf8');
+    expect(JSON.parse(raw)).toHaveLength(1);
+  });
+});

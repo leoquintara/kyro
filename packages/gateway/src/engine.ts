@@ -33,6 +33,13 @@ export class GatewayEngine {
   private readonly audit: AuditSink;
   private readonly ttlMs: Record<'irreversible' | 'external', number>;
 
+  /// F1 — trust grants en memoria: key 'agent|kind' → expiresAt.
+  /// Decisión de seguridad deliberada: los grants NO sobreviven reinicio del
+  /// daemon — la confianza se re-otorga explícitamente, jamás se hereda.
+  private readonly grants = new Map<string, number>();
+  /// F15 — emergency brake: side-effects (reversible+) se retienen todos.
+  private brake = false;
+
   constructor(private readonly config: GatewayConfig) {
     this.now = config.now ?? (() => Date.now());
     this.idGen = config.idGen ?? (() => crypto.randomUUID());
@@ -106,7 +113,34 @@ export class GatewayEngine {
       decidedBy: classification.decidedBy,
     });
 
-    if (SEVERITY[classification.class] <= SEVERITY.reversible) {
+    // F15 — brake: todo side-effect se retiene mientras esté pisado el freno.
+    // reads pasan siempre: son zero-risk y bloquearlos solo añade dolor.
+    const brakeHolds = this.brake && SEVERITY[classification.class] > SEVERITY.read;
+
+    // F1 — grant activo: ejecuta directo CON notice de transparencia.
+    // Jamás external (floor del manifiesto — invariante de membrana).
+    const grantKey = `${agent}|${server}.${tool}`;
+    const grantExp = this.grants.get(grantKey);
+    if (
+      !brakeHolds &&
+      grantExp !== undefined &&
+      SEVERITY[classification.class] > SEVERITY.reversible &&
+      classification.class !== 'external'
+    ) {
+      if (this.now() < grantExp) {
+        try {
+          const result = await upstream.callTool(tool, args);
+          this.record({ event: 'grant_executed', agent, server, tool, detail: grantKey });
+          await this.emitPostExecutionNotice(agent, server, tool);
+          return { status: 'executed', result };
+        } catch (err) {
+          return { status: 'upstream_error', message: errMessage(err) };
+        }
+      }
+      this.grants.delete(grantKey); // expirado — lazy sweep
+    }
+
+    if (!brakeHolds && SEVERITY[classification.class] <= SEVERITY.reversible) {
       // pass-through — reads y reversibles no se retienen jamás
       try {
         const result = await upstream.callTool(tool, args);
@@ -149,7 +183,10 @@ export class GatewayEngine {
       fingerprint,
       state: 'pending',
     };
-    if (classification.reason !== undefined) item.holdReason = classification.reason;
+    item.riskClass = classification.class;
+    if (brakeHolds) {
+      item.holdReason = '🚨 emergency brake — toda acción retenida hasta release';
+    } else if (classification.reason !== undefined) item.holdReason = classification.reason;
     this.store.add(item);
     this.record({ event: 'held', itemId: item.id, agent, server, tool });
     await this.broadcast(item);
@@ -235,8 +272,25 @@ export class GatewayEngine {
       return { status: 'denied', itemId: item.id };
     }
 
-    if (decision.type !== 'approve') {
-      return { status: 'invalid', reason: 'approval solo admite approve/deny' };
+    if (decision.type !== 'approve' && decision.type !== 'grant') {
+      return { status: 'invalid', reason: 'approval solo admite approve/deny/grant' };
+    }
+
+    // F1 — grant jamás cubre external: el manifiesto es floor. Sin riskClass
+    // (item legacy) también se rechaza — fail-closed.
+    if (decision.type === 'grant') {
+      if (item.riskClass === undefined || item.riskClass === 'external') {
+        this.record({
+          event: 'grant_denied_external',
+          itemId: item.id,
+          channel: attestation.channel,
+          detail: item.riskClass ?? 'riskClass ausente',
+        });
+        return {
+          status: 'invalid',
+          reason: 'grant no aplica a external — el humano decide caso a caso',
+        };
+      }
     }
 
     // anti-TOCTOU: el echo debe coincidir con lo retenido — si no, la aprobación
@@ -248,6 +302,11 @@ export class GatewayEngine {
         channel: attestation.channel,
         approver: attestation.approver,
       });
+      // F17 — diff view v1: re-broadcast de la verdad retenida. Toda superficie
+      // re-renderiza el payload REAL — el humano ve qué es verdad vs lo que
+      // clickeó. El diff rico campo-a-campo es iteración futura de UI; la
+      // corrección de estado es la propiedad de seguridad y es ésta.
+      await this.broadcast(item);
       return { status: 'fingerprint_mismatch', itemId: item.id };
     }
 
@@ -273,20 +332,51 @@ export class GatewayEngine {
     }));
     if (started) await this.broadcast(started);
 
+    // F6 — args efectivos: lo editado por el humano o lo retenido original.
+    // La continuidad ya se verificó por fingerprint arriba; lo que se ejecuta
+    // es EXACTAMENTE lo que el humano firmó (editado o no).
+    const editedArgs = decision.type === 'approve' ? decision.editedArguments : undefined;
+    const effectiveArgs = editedArgs ?? item.payload.arguments;
+
     try {
-      // ejecuta el payload RETENIDO exacto — jamás re-lectura de lo pedido
-      await upstream.callTool(item.payload.tool, item.payload.arguments);
+      await upstream.callTool(item.payload.tool, effectiveArgs);
       const done = this.store.transitionApproval(item.id, 'executed', (it) => ({
         ...it,
         state: 'executed',
       }));
       if (done) {
-        this.record({
-          event: 'executed',
-          itemId: item.id,
-          channel: attestation.channel,
-          approver: attestation.approver,
-        });
+        if (editedArgs !== undefined) {
+          // audit del edit: fingerprints de ambos + keys mutadas — jamás valores
+          const mutatedKeys = Object.keys(editedArgs).filter(
+            (k) => JSON.stringify(editedArgs[k]) !== JSON.stringify(item.payload.arguments[k]),
+          );
+          this.record({
+            event: 'executed_edited',
+            itemId: item.id,
+            channel: attestation.channel,
+            approver: attestation.approver,
+            detail: `keys mutadas: ${mutatedKeys.join(',') || '(ninguna)'}; fp original ${item.fingerprint.slice(0, 12)}…`,
+          });
+        } else {
+          this.record({
+            event: 'executed',
+            itemId: item.id,
+            channel: attestation.channel,
+            approver: attestation.approver,
+          });
+        }
+        // F1 — registrar el grant tras ejecución exitosa
+        if (decision.type === 'grant') {
+          const key = `${item.origin.agent}|${item.kind}`;
+          this.grants.set(key, this.now() + decision.durationMs);
+          this.record({
+            event: 'grant_registered',
+            itemId: item.id,
+            channel: attestation.channel,
+            approver: attestation.approver,
+            detail: `${key} por ${Math.round(decision.durationMs / 60000)}min`,
+          });
+        }
         await this.broadcast(done);
       }
       return { status: 'executed', itemId: item.id };
@@ -295,6 +385,34 @@ export class GatewayEngine {
       if (failed) await this.broadcast(failed);
       return { status: 'failed', itemId: item.id, message: errMessage(err) };
     }
+  }
+
+  // ---- F15 emergency brake ----
+
+  engageBrake(): void {
+    if (!this.brake) {
+      this.brake = true;
+      this.record({ event: 'brake_engaged' });
+    }
+  }
+
+  releaseBrake(): void {
+    if (this.brake) {
+      this.brake = false;
+      this.record({ event: 'brake_released' });
+    }
+  }
+
+  get brakeEngaged(): boolean {
+    return this.brake;
+  }
+
+  /// grants activos — para superficies y diagnóstico (sin secretos)
+  listGrants(): Array<{ key: string; expiresAt: number }> {
+    const now = this.now();
+    return [...this.grants.entries()]
+      .filter(([, exp]) => exp > now)
+      .map(([key, expiresAt]) => ({ key, expiresAt }));
   }
 
   private failItem(id: string, _message: string): ApprovalItem | null {
@@ -374,7 +492,7 @@ export class GatewayEngine {
 /// verbatim de los argumentos — escalares directos, objetos como JSON truncado.
 /// El agente no escribe ni una palabra de lo que el humano ve.
 function fieldsFromPayload(args: Record<string, unknown>): Array<{ label: string; value: string }> {
-  const fields: Array<{ label: string; value: string }> = [];
+  const fields: Array<{ label: string; value: string; key?: string }> = [];
   for (const [key, value] of Object.entries(args)) {
     if (value === undefined) continue;
     let text: string;
@@ -385,13 +503,13 @@ function fieldsFromPayload(args: Record<string, unknown>): Array<{ label: string
       text = json.length > 120 ? json.slice(0, 117) + '…' : json;
     }
     if (text.length > 200) text = text.slice(0, 197) + '…';
-    fields.push({ label: key, value: text });
+    fields.push({ label: key, value: text, key });
   }
   return fields;
 }
 
 function humanResolution(
-  decision: Extract<DecisionMessage, { type: 'approve' | 'deny' }>,
+  decision: Extract<DecisionMessage, { type: 'approve' | 'deny' | 'grant' }>,
   attestation: { channel: string; approver?: string },
   now: number,
 ): Resolution {

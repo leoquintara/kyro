@@ -22,12 +22,19 @@ export class PersistenceChannel implements Channel {
 
   private readonly items = new Map<string, ActionableItem>();
   private writing: Promise<void> = Promise.resolve();
+  private dirty = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(private readonly filePath: string) {}
+  constructor(
+    private readonly filePath: string,
+    private readonly coalesceMs = 250,
+  ) {}
 
   async start(_sink: DecisionSink): Promise<void> {}
   async stop(): Promise<void> {
-    await this.writing; // flush pendiente antes de morir
+    if (this.timer) clearTimeout(this.timer);
+    if (this.dirty) await this.flush(); // nunca morir con dirty sin escribir
+    await this.writing;
   }
 
   async publish(event: SurfaceEvent): Promise<void> {
@@ -40,7 +47,21 @@ export class PersistenceChannel implements Channel {
     } else {
       this.items.set(event.item.id, event.item);
     }
-    await this.flush();
+    // P5 — write-coalescing: ráfagas de upserts (approve→executing→executed)
+    // colapsan en UNA escritura tras 250ms de quietud. El archivo es caché
+    // de recovery, no log transaccional — el lag acotado es el trade correcto.
+    this.dirty = true;
+    if (this.coalesceMs <= 0) {
+      // modo estricto — tests y deployments que prefieren durabilidad inmediata
+      this.dirty = false;
+      await this.flush();
+      return;
+    }
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      if (this.dirty) void this.flush();
+    }, this.coalesceMs);
   }
 
   /// Hidrata desde el bus: al boot el daemon carga el archivo y llama seed
@@ -51,6 +72,7 @@ export class PersistenceChannel implements Channel {
   }
 
   private flush(): Promise<void> {
+    this.dirty = false;
     // serializa escrituras — nunca dos flushes concurrentes al mismo archivo
     this.writing = this.writing.then(() => this.writeAtomic());
     return this.writing;

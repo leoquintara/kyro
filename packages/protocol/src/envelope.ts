@@ -64,7 +64,9 @@ interface ItemBase {
   kind: string;
   title: string; // una línea — lo que se ve en la isla sin expandir
   body?: string; // markdown — detalle al expandir
-  fields?: Array<{ label: string; value: string }>; // pares estructurados — Para:, Asunto:, Cuándo:
+  /// pares estructurados — Para:, Asunto:, Cuándo:. `key` es la clave del
+  /// argumento origen cuando el field es payload-derived (la usa la edición F6).
+  fields?: Array<{ label: string; value: string; key?: string }>;
   origin: ItemOrigin;
   createdAt: number; // epoch ms
   /// Después de expiresAt el item no es ejecutable ni visible.
@@ -80,7 +82,10 @@ interface ItemBase {
 export interface ApprovalItem extends ItemBase {
   mode: 'approval';
   payload: ToolCallPayload;
-  fingerprint: string; // sha256 hex del canonical JSON del payload
+  fingerprint: string;
+  /// clase de riesgo decidida al interceptar — aditivo v1. La usa el engine
+  /// para verificar que un grant jamás cubre 'external' (floor del manifiesto).
+  riskClass?: 'read' | 'reversible' | 'irreversible' | 'external'; // sha256 hex del canonical JSON del payload
   holdReason?: string; // por qué la política lo retuvo — legible para humanos
   state: ApprovalState;
   resolution?: Resolution;
@@ -102,7 +107,28 @@ export type ActionableItem = ApprovalItem | NoticeItem;
 /// humano. El gateway lo compara contra el payload retenido: si difiere,
 /// la aprobación es inválida (la acción cambió debajo de los ojos del usuario).
 export type DecisionMessage =
-  | { v: 1; type: 'approve'; id: string; fingerprint: string }
+  | {
+      v: 1;
+      type: 'approve';
+      id: string;
+      fingerprint: string;
+      /// F6 edit-before-approve: reemplazo COMPLETO de arguments. El fingerprint
+      /// es el del payload original mostrado (prueba de continuidad — el item
+      /// editado es el item que se vio); lo que se ejecuta son EXACTAMENTE los
+      /// editedArguments. No es loophole: lo editado es un payload nuevo que el
+      /// humano firma explícitamente, y el diff queda en audit.
+      editedArguments?: Record<string, unknown>;
+    }
+  | {
+      v: 1;
+      type: 'grant';
+      id: string;
+      fingerprint: string;
+      /// F1 autonomía acotada: aprueba este item Y registra un trust grant
+      /// para agent+kind por durationMs. Jamás aplica a clase external —
+      /// el engine lo rechaza aunque la superficie lo pida (floor del manifiesto).
+      durationMs: number;
+    }
   | { v: 1; type: 'deny'; id: string; note?: string }
   | { v: 1; type: 'ack'; id: string } // reconocer notice
   | { v: 1; type: 'dismiss'; id: string }; // descartar notice
@@ -162,13 +188,20 @@ function parseOrigin(raw: unknown): ItemOrigin | null {
   return origin;
 }
 
-function parseFields(raw: unknown): Array<{ label: string; value: string }> | null | undefined {
+function parseFields(
+  raw: unknown,
+): Array<{ label: string; value: string; key?: string }> | null | undefined {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw)) return null;
-  const out: Array<{ label: string; value: string }> = [];
+  const out: Array<{ label: string; value: string; key?: string }> = [];
   for (const f of raw) {
     if (!isObj(f) || typeof f.label !== 'string' || typeof f.value !== 'string') return null;
-    out.push({ label: f.label, value: f.value });
+    const field: { label: string; value: string; key?: string } = {
+      label: f.label,
+      value: f.value,
+    };
+    if (typeof f.key === 'string') field.key = f.key;
+    out.push(field);
   }
   return out;
 }
@@ -242,6 +275,12 @@ export function parseActionableItem(raw: unknown): ActionableItem | null {
     };
     if (raw.holdReason !== undefined) item.holdReason = raw.holdReason;
     if (resolution !== undefined) item.resolution = resolution;
+    if (
+      typeof raw.riskClass === 'string' &&
+      ['read', 'reversible', 'irreversible', 'external'].includes(raw.riskClass)
+    ) {
+      item.riskClass = raw.riskClass as 'read' | 'reversible' | 'irreversible' | 'external';
+    }
     return item;
   }
 
@@ -258,9 +297,35 @@ export function parseDecisionMessage(raw: unknown): DecisionMessage | null {
   if (raw.v !== 1) return null;
   if (!isStr(raw.id)) return null;
   switch (raw.type) {
-    case 'approve':
+    case 'approve': {
       if (!isStr(raw.fingerprint) || !isHexSha256(raw.fingerprint)) return null;
-      return { v: 1, type: 'approve', id: raw.id, fingerprint: raw.fingerprint };
+      const m: DecisionMessage = {
+        v: 1,
+        type: 'approve',
+        id: raw.id,
+        fingerprint: raw.fingerprint,
+      };
+      if (raw.editedArguments !== undefined) {
+        // objeto plano o nada — arrays/null/primitivas no son arguments válidos
+        if (!isObj(raw.editedArguments) || Array.isArray(raw.editedArguments)) return null;
+        (m as { editedArguments?: Record<string, unknown> }).editedArguments =
+          raw.editedArguments as Record<string, unknown>;
+      }
+      return m;
+    }
+    case 'grant': {
+      if (!isStr(raw.fingerprint) || !isHexSha256(raw.fingerprint)) return null;
+      if (typeof raw.durationMs !== 'number' || !Number.isFinite(raw.durationMs)) return null;
+      // acotado: mínimo 1 minuto, máximo 24h — la autonomía es siempre revisable
+      if (raw.durationMs < 60_000 || raw.durationMs > 86_400_000) return null;
+      return {
+        v: 1,
+        type: 'grant',
+        id: raw.id,
+        fingerprint: raw.fingerprint,
+        durationMs: raw.durationMs,
+      };
+    }
     case 'deny': {
       if (!optStr(raw.note)) return null;
       const m: DecisionMessage = { v: 1, type: 'deny', id: raw.id };

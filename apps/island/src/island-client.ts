@@ -125,6 +125,52 @@ export class IslandClient {
     return this.decide({ v: 1, type: 'ack', id: itemId });
   }
 
+  /// F6 — aprobar con edición: el humano corrige los argumentos y firma
+  /// exactamente lo editado. editedArguments es reemplazo COMPLETO.
+  async approveEdited(
+    itemId: string,
+    editedArguments: Record<string, unknown>,
+  ): Promise<DecideResult> {
+    const item = this.items.get(itemId);
+    if (!item || item.mode !== 'approval') return { ok: false, error: 'item desconocido' };
+    return this.decide({
+      v: 1,
+      type: 'approve',
+      id: itemId,
+      fingerprint: item.fingerprint,
+      editedArguments,
+    });
+  }
+
+  /// F1 — aprobar y confiar: ejecuta este y autonomiza agent+kind por durationMs
+  async grant(itemId: string, durationMs: number): Promise<DecideResult> {
+    const item = this.items.get(itemId);
+    if (!item || item.mode !== 'approval') return { ok: false, error: 'item desconocido' };
+    return this.decide({
+      v: 1,
+      type: 'grant',
+      id: itemId,
+      fingerprint: item.fingerprint,
+      durationMs,
+    });
+  }
+
+  /// F15 — pisar/soltar el freno de emergencia de la membrana entera
+  async brake(engage: boolean): Promise<boolean> {
+    try {
+      const res = await this.fetchFn(`${this.opts.baseUrl}/brake`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.opts.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ action: engage ? 'engage' : 'release' }),
+      });
+      if (!res.ok) return false;
+      const body = (await res.json()) as { engaged?: boolean };
+      return body.engaged === engage;
+    } catch {
+      return false;
+    }
+  }
+
   private async decide(decision: unknown): Promise<DecideResult> {
     try {
       const res = await this.fetchFn(`${this.opts.baseUrl}/decide`, {

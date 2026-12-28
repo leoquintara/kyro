@@ -155,6 +155,35 @@ export async function startDaemonServer(opts: DaemonServerOptions): Promise<{
       return;
     }
 
+    // F15 — emergency brake: pisar/soltar el freno de la membrana entera
+    if (req.url === '/brake' && req.method === 'POST') {
+      const body = await readBody(req);
+      let action: string | undefined;
+      try {
+        action = (JSON.parse(body) as { action?: string }).action;
+      } catch {
+        /* body vacío también vale — default toggle */
+      }
+      if (action === 'engage') opts.engine.engageBrake();
+      else if (action === 'release') opts.engine.releaseBrake();
+      else {
+        res.writeHead(400).end('{"error":"action debe ser engage|release"}');
+        return;
+      }
+      res
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ ok: true, engaged: opts.engine.brakeEngaged }));
+      return;
+    }
+
+    // F1 — grants activos: diagnóstico para superficies
+    if (req.url === '/grants' && req.method === 'GET') {
+      res
+        .writeHead(200, { 'content-type': 'application/json' })
+        .end(JSON.stringify({ grants: opts.engine.listGrants(), brake: opts.engine.brakeEngaged }));
+      return;
+    }
+
     if (req.url === '/mcp') {
       await handleMcp(req, res);
       return;
