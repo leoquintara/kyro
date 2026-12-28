@@ -491,14 +491,18 @@ evalMini = function (): void {
 // metronómico delata lo mecánico), pupilas que siguen el cursor por la
 // pantalla. La firma Mochi: el personaje ES la interfaz.
 (function avatarLife(): void {
-  const pupils = document.querySelectorAll<SVGCircleElement>('#avatar .pupil');
+  const pupils = document.querySelectorAll<SVGElement>('#avatar .pupil');
   const eyes = document.querySelectorAll<SVGGElement>('#avatar .eye');
   if (!pupils.length) return;
 
-  // pupilas siguen el cursor — movimiento acotado ±1.3px dentro de la esfera
+  // pupilas siguen el cursor — soporta circle (cx/cy) y rect (x/y): el
+  // avatar puede cambiar de forma sin tocar este código
+  const isCircle = pupils[0]!.tagName.toLowerCase() === 'circle';
+  const xa = isCircle ? 'cx' : 'x';
+  const ya = isCircle ? 'cy' : 'y';
   const homes = Array.from(pupils).map((p) => ({
-    x: parseFloat(p.getAttribute('cx') ?? '0'),
-    y: parseFloat(p.getAttribute('cy') ?? '0'),
+    x: parseFloat(p.getAttribute(xa) ?? '0'),
+    y: parseFloat(p.getAttribute(ya) ?? '0'),
   }));
   document.addEventListener('mousemove', (e) => {
     const cx = window.innerWidth / 2;
@@ -506,8 +510,8 @@ evalMini = function (): void {
     const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / (window.innerWidth / 2)));
     const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 500));
     pupils.forEach((p, i) => {
-      p.setAttribute('cx', String(homes[i]!.x + dx * 1.3));
-      p.setAttribute('cy', String(homes[i]!.y + dy * 1.1));
+      p.setAttribute(xa, String(homes[i]!.x + dx * 1.2));
+      p.setAttribute(ya, String(homes[i]!.y + dy * 0.9));
     });
   });
 
