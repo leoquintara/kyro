@@ -42,4 +42,20 @@ function armRangeFills(): void {
 }
 armRangeFills();
 
+// boton guardar — explicito: re-emite el cambio y confirma visualmente
+const saveBtn = document.getElementById('cfg-save');
+if (saveBtn) {
+  saveBtn.addEventListener('click', () => {
+    if ('__TAURI_INTERNALS__' in window) {
+      import('@tauri-apps/api/event').then((m) => void m.emit('kyro-cfg-changed', {})).catch(() => undefined);
+    }
+    saveBtn.textContent = 'guardado ✓';
+    saveBtn.classList.add('saved');
+    setTimeout(() => {
+      saveBtn.textContent = 'guardar configuración';
+      saveBtn.classList.remove('saved');
+    }, 1600);
+  });
+}
+
 import './main';

@@ -806,9 +806,16 @@ function loadAvatarConfig(): AvatarConfig {
   return { ...AVATAR_DEFAULTS };
 }
 
+function broadcastCfgChanged(): void {
+  if (!('__TAURI_INTERNALS__' in window)) return;
+  import('@tauri-apps/api/event')
+    .then((m) => void m.emit('kyro-cfg-changed', {}))
+    .catch(() => undefined);
+}
 function saveAvatarConfig(cfg: AvatarConfig): void {
   try {
     localStorage.setItem('kyro-avatar', JSON.stringify(cfg));
+    broadcastCfgChanged();
   } catch {
     // storage bloqueado — la personalizacion vive en sesion
   }
@@ -816,6 +823,20 @@ function saveAvatarConfig(cfg: AvatarConfig): void {
 
 const avatarCfg = loadAvatarConfig();
 applyAvatarConfig(avatarCfg);
+
+// sincronizacion en vivo: la ventana de config emite al guardar y la isla
+// re-lee y re-aplica — los cambios se reflejan sin reiniciar nada
+if (!document.body.classList.contains('config-window') && '__TAURI_INTERNALS__' in window) {
+  import('@tauri-apps/api/event')
+    .then((m) =>
+      void m.listen('kyro-cfg-changed', () => {
+        const fresh = loadAvatarConfig();
+        Object.assign(avatarCfg, fresh);
+        applyAvatarConfig(avatarCfg);
+      }),
+    )
+    .catch(() => undefined);
+}
 
 document.querySelectorAll('#cfg-body .swatch').forEach((el) => {
   el.addEventListener('click', () => {
