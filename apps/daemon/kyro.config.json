@@ -1,0 +1,26 @@
+{
+  "port": 7477,
+  "dataDir": "C:/Users/spice/.kyro",
+  "upstreams": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:/laragon/www/proyectos"]
+    },
+    "gmail": {
+      "command": "npx",
+      "args": ["-y", "@gongrzhe/server-gmail-autoauth-mcp"],
+      "enabled": false
+    }
+  },
+  "channels": [],
+  "manifest": {
+    "filesystem/read_file": "read",
+    "filesystem/read_multiple_files": "read",
+    "filesystem/list_directory": "read",
+    "filesystem/search_files": "read",
+    "filesystem/get_file_info": "read",
+    "filesystem/write_file": "reversible",
+    "filesystem/create_directory": "reversible",
+    "filesystem/move_file": "irreversible"
+  }
+}
