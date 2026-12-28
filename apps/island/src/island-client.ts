@@ -29,7 +29,7 @@ export class IslandClient {
   private abort: AbortController | null = null;
 
   constructor(private readonly opts: IslandClientOptions) {
-    this.fetchFn = opts.fetchFn ?? fetch;
+    this.fetchFn = opts.fetchFn ?? ((input, init) => fetch(input, init));
   }
 
   tray(): ActionableItem[] {
